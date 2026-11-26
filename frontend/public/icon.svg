@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192" width="192" height="192">
+  <defs>
+    <linearGradient id="grad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0284c7" />
+      <stop offset="100%" stop-color="#10b981" />
+    </linearGradient>
+  </defs>
+  <rect width="192" height="192" rx="42" fill="url(#grad)" />
+  <g fill="none" stroke="#ffffff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round" transform="translate(36, 36)">
+    <!-- Clean breeze / leaf / respiratory crest -->
+    <path d="M15 35 C 35 15, 85 15, 105 35 C 105 75, 75 105, 15 105 Z" fill="#ffffff" fill-opacity="0.2" />
+    <path d="M15 60 Q 50 35 85 55 T 105 60" />
+    <path d="M25 80 Q 55 60 85 75" />
+    <circle cx="85" cy="55" r="4" fill="#ffffff" />
+  </g>
+</svg>
+

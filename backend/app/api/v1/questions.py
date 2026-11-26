@@ -1,0 +1,251 @@
+"""
+AI Assistant endpoint - SSE streaming with RAG.
+
+Flow:
+  POST /questions        -> validate -> safety check -> store -> return question_id
+  GET  /questions/stream -> retrieve chunks -> rerank -> LLM stream -> SSE
+"""
+from __future__ import annotations
+import asyncio
+import json
+import logging
+import uuid
+from datetime import datetime, timezone
+from typing import AsyncIterator, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, Field
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.db.base import get_db
+from app.security.auth import get_current_user
+from app.ai.intent_router import intent_router
+from app.ai.llm_service import get_llm_service
+from app.ai.prompts.daily_decision_prompt_v1 import build_air_quality_qa_prompt
+from app.repositories.air_repository import AirRepository
+from app.services.safety_service import safety_service, SafetyLevel
+from app.services.retrieval_service import retrieval_service
+from app.services.reranker_service import reranker_service
+
+router = APIRouter(prefix="/questions", tags=["AI Assistant"])
+logger = logging.getLogger(__name__)
+
+# In-memory question store (replace with Redis in production)
+_question_store: dict[str, dict] = {}
+
+
+class QuestionRequest(BaseModel):
+    question: str = Field(..., min_length=2, max_length=2000)
+    session_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
+    language: str = Field(default="en", pattern="^(en|hi)$")
+    lat: Optional[float] = Field(default=None, ge=-90, le=90)
+    lon: Optional[float] = Field(default=None, ge=-180, le=180)
+
+
+class QuestionResponse(BaseModel):
+    question_id: str
+    session_id: str
+    status: str
+    safety_level: str
+
+
+@router.post("", response_model=QuestionResponse, status_code=202)
+async def submit_question(
+    body: QuestionRequest,
+    current_user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Submit a question. Returns question_id; stream answer via GET /questions/stream."""
+    safety = safety_service.check(body.question, language=body.language)
+
+    question_id = str(uuid.uuid4())
+    _question_store[question_id] = {
+        "question_id": question_id,
+        "question": body.question,
+        "session_id": body.session_id,
+        "user_id": str(current_user.id),
+        "language": body.language,
+        "lat": body.lat,
+        "lon": body.lon,
+        "safety_level": safety.level,
+        "safety_message": safety.message,
+        "safety_disclaimer": safety.redirect_advice,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+
+    try:
+        await db.execute(
+            text("""
+                INSERT INTO user_questions (id, user_id, session_id, question_text, language, safety_level, lat, lon, created_at)
+                VALUES (:id, :uid, :sid, :q, :lang, :sl, :lat, :lon, now())
+            """),
+            {
+                "id": question_id,
+                "uid": current_user.id,
+                "sid": body.session_id,
+                "q": body.question,
+                "lang": body.language,
+                "sl": safety.level.value,
+                "lat": body.lat,
+                "lon": body.lon,
+            },
+        )
+        await db.commit()
+    except Exception as exc:
+        logger.warning("Could not persist question to DB: %s", exc)
+
+    return QuestionResponse(
+        question_id=question_id,
+        session_id=body.session_id,
+        status="queued",
+        safety_level=safety.level.value,
+    )
+
+
+@router.get("/stream")
+async def stream_answer(
+    question_id: str = Query(...),
+    session_id: str = Query(...),
+    current_user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """SSE stream endpoint. Streams answer tokens for a submitted question."""
+    q_data = _question_store.get(question_id)
+    if not q_data or q_data["user_id"] != str(current_user.id):
+        raise HTTPException(status_code=404, detail="Question not found")
+
+    return StreamingResponse(
+        _stream_generator(q_data, db),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            "Connection": "keep-alive",
+        },
+    )
+
+
+async def _stream_generator(q_data: dict, db: AsyncSession) -> AsyncIterator[str]:
+    """Core streaming logic: safety -> live AQI / RAG -> LLM stream."""
+    safety_level = SafetyLevel(q_data["safety_level"])
+    question = q_data["question"]
+    language = q_data.get("language", "en")
+
+    if safety_level in (SafetyLevel.EMERGENCY, SafetyLevel.BLOCKED):
+        message = q_data["safety_message"]
+        for word in message.split():
+            yield f"data: {json.dumps({'type': 'token', 'content': word + ' '})}\n\n"
+            await asyncio.sleep(0.02)
+        yield "data: [DONE]\n\n"
+        return
+
+    llm = get_llm_service()
+
+    # Check if guidance_chunks has any rows before running embedding + vector search
+    chunks: list[dict] = []
+    try:
+        has_chunks_r = await db.execute(text("SELECT 1 FROM guidance_chunks LIMIT 1"))
+        if has_chunks_r.first() is not None:
+            query_embedding = await llm.embed(question)
+            chunks = await retrieval_service.retrieve(
+                query=question,
+                db=db,
+                query_embedding=query_embedding,
+                language=language,
+            )
+            chunks = reranker_service.rerank(question, chunks)
+    except Exception as exc:
+        logger.warning("RAG retrieval failed: %s - continuing without context", exc)
+        await db.rollback()
+
+    # Inject live AQI context separately from RAG document references
+    context_snippets = [c["content"] for c in chunks[:5]]
+    aqi_context: Optional[str] = None
+    if q_data.get("lat") is not None and q_data.get("lon") is not None:
+        try:
+            air_res = await AirRepository(db).get_latest_reading_for_location(
+                float(q_data["lat"]), float(q_data["lon"])
+            )
+            if air_res:
+                station, reading = air_res
+                aqi_context = (
+                    f"Station: {station.get('name', 'Local monitoring station')} | "
+                    f"NAQI: {reading.get('naqi')} ({reading.get('naqi_category', 'N/A')}) | "
+                    f"PM2.5: {reading.get('pm25')} µg/m³ | PM10: {reading.get('pm10')} µg/m³"
+                )
+        except Exception as exc:
+            logger.warning("AQI context lookup failed: %s", exc)
+
+    intent = await intent_router.classify(question)
+    citations = [
+        {"title": c.get("doc_title", ""), "url": c.get("source_url", "")}
+        for c in chunks[:5] if c.get("source_url")
+    ]
+
+    prompt = build_air_quality_qa_prompt(
+        question=question,
+        intent=intent.value,
+        context_chunks=context_snippets,
+        language=language,
+        aqi_context=aqi_context,
+    )
+
+    full_response = ""
+    try:
+        async for token in llm.stream(prompt, max_tokens=2048):
+            full_response += token
+            yield f"data: {json.dumps({'type': 'token', 'content': token})}\n\n"
+
+        if safety_level == SafetyLevel.CAUTION and q_data.get("safety_disclaimer"):
+            disclaimer = "\n\n" + q_data["safety_disclaimer"]
+            full_response += disclaimer
+            yield f"data: {json.dumps({'type': 'token', 'content': disclaimer})}\n\n"
+
+        if citations:
+            yield f"data: {json.dumps({'type': 'citations', 'citations': [c['title'] or c['url'] for c in citations if c['title'] or c['url']]})}\n\n"
+
+    except Exception as exc:
+        logger.error("LLM streaming error: %s", exc)
+        fallback = "I encountered an error generating a response. Please try again."
+        yield f"data: {json.dumps({'type': 'token', 'content': fallback})}\n\n"
+
+    yield "data: [DONE]\n\n"
+
+    try:
+        await db.execute(
+            text("""
+                UPDATE user_questions
+                SET response_text = :resp, responded_at = now()
+                WHERE id = :qid
+            """),
+            {"resp": full_response[:5000], "qid": q_data.get("question_id")},
+        )
+        await db.commit()
+    except Exception:
+        pass
+
+
+@router.get("/history")
+async def get_history(
+    session_id: Optional[str] = Query(default=None),
+    limit: int = Query(default=20, le=100),
+    current_user=Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Return past questions and answers for the current user."""
+    result = await db.execute(
+        text("""
+            SELECT id, session_id, question_text, response_text, language,
+                   safety_level, created_at, responded_at
+            FROM   user_questions
+            WHERE  user_id = :uid
+              AND  (:sid IS NULL OR session_id = :sid)
+            ORDER  BY created_at DESC
+            LIMIT  :limit
+        """),
+        {"uid": current_user.id, "sid": session_id, "limit": limit},
+    )
+    rows = [dict(r) for r in result.mappings().all()]
+    return {"history": rows, "total": len(rows)}

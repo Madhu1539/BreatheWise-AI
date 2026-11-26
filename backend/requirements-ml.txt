@@ -1,0 +1,5 @@
+# Optional heavy local ML reranker dependencies (not needed on Render 512MB tier;
+# reranker_service.py falls back to hybrid pgvector + BM25 automatically)
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.5.1+cpu
+sentence-transformers==3.3.1
