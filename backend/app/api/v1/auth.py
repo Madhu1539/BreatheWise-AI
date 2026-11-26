@@ -2,7 +2,6 @@
 Auth endpoints — spec Section 49.1.
 POST /auth/register, /login, /logout, /refresh, GET /me
 """
-from __future__ import annotations
 from uuid import UUID
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request, status
