@@ -98,8 +98,19 @@ async def unhandled_exception_handler(request: Request, exc: Exception):
 
 
 # ------------------------------------------------------------------ #
-# Health check (spec Section 70)
+# Root & Health check (spec Section 70)
 # ------------------------------------------------------------------ #
+@app.get("/", tags=["System"])
+async def root():
+    """Public root endpoint for service discovery and uptime probes."""
+    return {
+        "service": "BreatheWise AI",
+        "status": "ok",
+        "version": "1.1.0",
+        "health": "/health",
+    }
+
+
 @app.get("/health", tags=["System"])
 async def health_check():
     """
