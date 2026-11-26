@@ -12,7 +12,11 @@ from argon2.exceptions import VerifyMismatchError, VerificationError, InvalidHas
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from app.config.settings import get_settings
+from app.db.base import get_db
+from app.models.user import User
 
 settings = get_settings()
 _ph = PasswordHasher(time_cost=2, memory_cost=65536, parallelism=2, hash_len=32, salt_len=16)
@@ -195,19 +199,15 @@ async def get_current_user_id(token: str = Depends(oauth2_scheme)) -> UUID:
 
 async def get_current_user(
     token: str = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
 ):
-    from app.db.base import get_db
-    from app.models.user import User
-    from sqlalchemy import select
-
     uid = await get_current_user_id(token)
-    async for db in get_db():
-        result = await db.execute(select(User).where(User.id == uid))
-        user = result.scalar_one_or_none()
-        if not user:
-            raise HTTPException(
-                status_code=status.HTTP_401_UNAUTHORIZED,
-                detail="User not found",
-                headers={"WWW-Authenticate": "Bearer"},
-            )
-        return user
+    result = await db.execute(select(User).where(User.id == uid))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="User not found",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    return user

@@ -93,14 +93,24 @@ export async function fetchWithAuth(url: string, opts?: RequestInit, _retry = tr
 
 async function f<T>(path: string, opts?: RequestInit, _retry = true): Promise<T> {
   const tok = getToken();
-  const res = await fetch(`${BASE}${path}`, {
-    ...opts,
-    headers: {
-      "Content-Type": "application/json",
-      ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
-      ...(opts?.headers || {}),
-    },
-  });
+  const method = (opts?.method || "GET").toUpperCase();
+  let res: Response;
+  try {
+    res = await fetch(`${BASE}${path}`, {
+      ...opts,
+      headers: {
+        "Content-Type": "application/json",
+        ...(tok ? { Authorization: `Bearer ${tok}` } : {}),
+        ...(opts?.headers || {}),
+      },
+    });
+  } catch (err) {
+    if (_retry && method === "GET") {
+      await new Promise((r) => setTimeout(r, 1500));
+      return f<T>(path, opts, false);
+    }
+    throw err;
+  }
 
   if (res.status === 401 && _retry) {
     const newTok = await tryRefresh();
