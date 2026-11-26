@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import json
 from functools import lru_cache
-from typing import Annotated, Literal
+from typing import Literal
 
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -141,7 +141,7 @@ class Settings(BaseSettings):
     # ------------------------------------------------------------------ #
     # CORS
     # ------------------------------------------------------------------ #
-    cors_origins: Annotated[list[str], NoDecode] = Field(default=["http://localhost:3000"])
+    cors_origins: list[str] | str = Field(default=["http://localhost:3000"])
     cors_origin_regex: str = ""
 
     @field_validator("cors_origins", mode="before")
@@ -149,6 +149,8 @@ class Settings(BaseSettings):
     def parse_cors(cls, v: str | list) -> list[str]:
         if isinstance(v, str):
             s = v.strip()
+            if not s:
+                return []
             if s.startswith("["):
                 try:
                     parsed = json.loads(s)
