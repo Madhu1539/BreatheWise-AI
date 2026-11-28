@@ -1,15 +1,16 @@
 """Air readings repository — async CRUD for air_readings & live Open-Meteo fallback."""
 from __future__ import annotations
-from typing import Optional, List, Tuple
-from datetime import datetime, timedelta, timezone
+
 import logging
+from datetime import datetime, timedelta, timezone
+from typing import List, Optional, Tuple
 
 import httpx
-from sqlalchemy import text, select, and_
+from sqlalchemy import and_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.air import AirReading, Station
 from app.data_ingestion.aqi import compute_naqi
+from app.models.air import AirReading, Station
 
 logger = logging.getLogger(__name__)
 

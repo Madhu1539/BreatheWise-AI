@@ -1,11 +1,16 @@
-﻿"""Celery data ingestion tasks. Spec Section 60."""
+"""Celery data ingestion tasks. Spec Section 60."""
 from __future__ import annotations
-import asyncio, structlog
-from workers.celery_app import celery_app
+
+import asyncio
+
+import structlog
+
+from app.data_ingestion.connectors.firms import FIRMSConnector
 from app.data_ingestion.connectors.openaq import OpenAQConnector
 from app.data_ingestion.connectors.openmeteo import OpenMeteoConnector
-from app.data_ingestion.connectors.firms import FIRMSConnector
 from app.data_ingestion.normalizer import normalize_reading
+from workers.celery_app import celery_app
+
 logger = structlog.get_logger(__name__)
 CITIES = [
     {"name":"Delhi","lat":28.6139,"lon":77.2090},{"name":"Mumbai","lat":19.0760,"lon":72.8777},

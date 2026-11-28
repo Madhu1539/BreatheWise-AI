@@ -3,18 +3,36 @@ Auth endpoints — spec Section 49.1.
 POST /auth/register, /login, /logout, /refresh, GET /me
 """
 from uuid import UUID
+
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.config.settings import get_settings
 from app.db.base import get_db
-from app.repositories.user_repository import UserRepository
 from app.repositories.household_repository import HouseholdRepository
-from app.schemas.auth import RegisterRequest, LoginRequest, TokenResponse, RefreshRequest, UserResponse, LogoutRequest
-from app.security.auth import (hash_password, verify_password, create_access_token,
-    create_refresh_token, store_refresh_token, validate_and_consume_refresh_token,
-    revoke_refresh_token, revoke_access_token, oauth2_scheme, get_current_user_id)
-from app.security.rate_limiter import limiter, RATE_LIMITS
+from app.repositories.user_repository import UserRepository
+from app.schemas.auth import (
+    LoginRequest,
+    LogoutRequest,
+    RefreshRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
+from app.security.auth import (
+    create_access_token,
+    create_refresh_token,
+    get_current_user_id,
+    hash_password,
+    oauth2_scheme,
+    revoke_access_token,
+    revoke_refresh_token,
+    store_refresh_token,
+    validate_and_consume_refresh_token,
+    verify_password,
+)
+from app.security.rate_limiter import RATE_LIMITS, limiter
 
 router = APIRouter()
 logger = structlog.get_logger(__name__)

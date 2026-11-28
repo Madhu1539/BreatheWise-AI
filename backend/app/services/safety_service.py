@@ -1,7 +1,8 @@
 """Safety service — emergency keyword detection and pre-generation health safety check."""
 from __future__ import annotations
+
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 
 
@@ -17,11 +18,7 @@ class SafetyResult:
     level: SafetyLevel
     message: str
     redirect_advice: str = ""
-    matched_keywords: list[str] = None  # type: ignore[assignment]
-
-    def __post_init__(self):
-        if self.matched_keywords is None:
-            self.matched_keywords = []
+    matched_keywords: list[str] = field(default_factory=list)
 
     @property
     def should_block(self) -> bool:

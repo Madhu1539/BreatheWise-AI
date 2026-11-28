@@ -1,5 +1,6 @@
 """Hybrid retrieval service: BM25 keyword + pgvector cosine similarity + metadata filter."""
 from __future__ import annotations
+
 import math
 import re
 from collections import Counter
@@ -120,16 +121,22 @@ class RetrievalService:
         if n == 0:
             return []
         avg_dl = sum(len(d) for d in tokenised_corpus) / n
+        if avg_dl == 0:
+            return [0.0] * n
+
+        unique_terms = set(query_tokens)
+        doc_sets = [set(d) for d in tokenised_corpus]
+        df_map = {term: sum(1 for ds in doc_sets if term in ds) for term in unique_terms}
 
         scores = []
         for doc_tokens in tokenised_corpus:
             dl = len(doc_tokens)
             tf_map = Counter(doc_tokens)
             score = 0.0
-            for term in set(query_tokens):
+            for term in unique_terms:
                 tf = tf_map.get(term, 0)
-                df = sum(1 for d in tokenised_corpus if term in d)
-                if df == 0 or avg_dl == 0:
+                df = df_map[term]
+                if df == 0:
                     continue
                 idf = math.log((n - df + 0.5) / (df + 0.5) + 1)
                 numer = tf * (k1 + 1)

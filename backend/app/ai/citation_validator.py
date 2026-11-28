@@ -40,5 +40,5 @@ class CitationValidator:
         cleaned = CITATION_REGEX.sub(_replace_citation, text)
         # clean any double-spaces created by removing citations
         cleaned = re.sub(r" +", " ", cleaned)
-        return cleaned, sorted(list(valid)), sorted(list(invalid))
+        return cleaned, sorted(valid), sorted(invalid)
 

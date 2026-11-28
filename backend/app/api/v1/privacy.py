@@ -1,5 +1,6 @@
 """Privacy & GDPR — data export and account deletion."""
 from __future__ import annotations
+
 import json
 import logging
 from datetime import datetime, timezone

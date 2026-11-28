@@ -1,9 +1,12 @@
 """Auth schemas. Spec Section 49.1."""
 from __future__ import annotations
+
 import re
 from datetime import datetime
 from uuid import UUID
+
 from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+
 
 class RegisterRequest(BaseModel):
     email: EmailStr

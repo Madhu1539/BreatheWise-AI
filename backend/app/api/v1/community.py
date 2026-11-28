@@ -1,7 +1,9 @@
 """Community groups and actions endpoints — aligned with real PostgreSQL schema."""
 from __future__ import annotations
+
 import uuid
 from typing import Optional
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
@@ -89,23 +91,24 @@ async def create_group(
 
 @router.post("/groups/{group_id}/join", status_code=204)
 async def join_group(
-    group_id: str,
+    group_id: UUID,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    gid = str(group_id)
     uid = str(current_user.id)
     exists_r = await db.execute(
         text("SELECT id FROM community_group_members WHERE group_id = :gid AND user_id = :uid"),
-        {"gid": group_id, "uid": uid},
+        {"gid": gid, "uid": uid},
     )
     if exists_r.first():
         await db.execute(
             text("DELETE FROM community_group_members WHERE group_id = :gid AND user_id = :uid"),
-            {"gid": group_id, "uid": uid},
+            {"gid": gid, "uid": uid},
         )
         await db.execute(
             text("UPDATE community_groups SET member_count = GREATEST(0, member_count - 1) WHERE id = :gid"),
-            {"gid": group_id},
+            {"gid": gid},
         )
     else:
         await db.execute(
@@ -115,11 +118,11 @@ async def join_group(
                 VALUES (:mid, :gid, :uid, 'member')
                 """
             ),
-            {"mid": str(uuid.uuid4()), "gid": group_id, "uid": uid},
+            {"mid": str(uuid.uuid4()), "gid": gid, "uid": uid},
         )
         await db.execute(
             text("UPDATE community_groups SET member_count = member_count + 1 WHERE id = :gid"),
-            {"gid": group_id},
+            {"gid": gid},
         )
     await db.commit()
 
@@ -198,7 +201,7 @@ async def create_action(
 
 @router.post("/actions/{action_id}/endorse", status_code=200)
 async def endorse_action(
-    action_id: str,
+    action_id: UUID,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
@@ -211,7 +214,7 @@ async def endorse_action(
             RETURNING id, participant_count AS endorsements_count
             """
         ),
-        {"aid": action_id},
+        {"aid": str(action_id)},
     )
     row = r.mappings().first()
     if not row:

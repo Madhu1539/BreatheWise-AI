@@ -6,12 +6,22 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING
 
-from sqlalchemy import Boolean, CheckConstraint, DateTime, String, func
+from sqlalchemy import CheckConstraint, DateTime, String, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.household import Household
+    from app.models.plan import (
+        AlertSubscription,
+        CommunityGroup,
+        CommunityGroupMember,
+        Conversation,
+    )
 
 
 class User(Base):

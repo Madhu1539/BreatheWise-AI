@@ -1,15 +1,27 @@
 """Household endpoints. Spec Section 49.2."""
 from __future__ import annotations
+
 from uuid import UUID
+
 import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.base import get_db
 from app.repositories.household_repository import HouseholdRepository
-from app.schemas.household import (HouseholdResponse, HouseholdUpdate,
-    HouseholdMemberCreate, HouseholdMemberUpdate, HouseholdMemberResponse,
-    SavedPlaceCreate, SavedPlaceResponse, HomeDeviceCreate, HomeDeviceResponse,
-    MobilityProfileCreate, MobilityProfileResponse)
+from app.schemas.household import (
+    HomeDeviceCreate,
+    HomeDeviceResponse,
+    HouseholdMemberCreate,
+    HouseholdMemberResponse,
+    HouseholdMemberUpdate,
+    HouseholdResponse,
+    HouseholdUpdate,
+    MobilityProfileCreate,
+    MobilityProfileResponse,
+    SavedPlaceCreate,
+    SavedPlaceResponse,
+)
 from app.security.auth import get_current_user_id
 
 router = APIRouter()

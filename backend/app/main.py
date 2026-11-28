@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 import time
+import uuid
 from contextlib import asynccontextmanager
 
 import structlog
@@ -16,9 +17,9 @@ from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 from slowapi.middleware import SlowAPIMiddleware
 
+from app.api.v1 import router as api_v1_router
 from app.config.settings import get_settings
 from app.db.base import engine
-from app.api.v1 import router as api_v1_router
 from app.security.rate_limiter import limiter
 
 logger = structlog.get_logger(__name__)
@@ -31,6 +32,10 @@ async def lifespan(app: FastAPI):
     logger.info("BreatheWise AI starting up", environment=settings.environment)
     yield
     logger.info("BreatheWise AI shutting down")
+    from app.services.forecast_service import _forecast_service
+
+    if _forecast_service is not None:
+        await _forecast_service.aclose()
     await engine.dispose()
 
 
@@ -52,20 +57,31 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
+def _resolve_request_id(request: Request) -> str:
+    raw = (request.headers.get("x-request-id") or "").strip()
+    if raw and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", raw):
+        return raw
+    return uuid.uuid4().hex[:12]
+
+
 # ------------------------------------------------------------------ #
 # Request logging & Security Headers middleware
 # ------------------------------------------------------------------ #
 @app.middleware("http")
 async def process_request(request: Request, call_next):
     start = time.perf_counter()
+    req_id = _resolve_request_id(request)
+    request.state.request_id = req_id
     response = await call_next(request)
     duration_ms = (time.perf_counter() - start) * 1000
+    response.headers["X-Request-ID"] = req_id
     response.headers["X-Content-Type-Options"] = "nosniff"
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-XSS-Protection"] = "1; mode=block"
     logger.info(
         "http_request",
+        request_id=req_id,
         method=request.method,
         path=request.url.path,
         status=response.status_code,
@@ -82,7 +98,8 @@ app.add_middleware(
     allow_origin_regex=settings.cors_origin_regex or None,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allow_headers=["Authorization", "Content-Type"],
+    allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+    expose_headers=["X-Request-ID"],
 )
 
 
@@ -107,11 +124,23 @@ def _cors_headers_for_request(request: Request) -> dict[str, str]:
 # ------------------------------------------------------------------ #
 @app.exception_handler(Exception)
 async def unhandled_exception_handler(request: Request, exc: Exception):
-    logger.error("unhandled_exception", path=request.url.path, exc=str(exc), exc_info=True)
+    req_id = getattr(request.state, "request_id", None) or _resolve_request_id(request)
+    logger.error(
+        "unhandled_exception",
+        request_id=req_id,
+        path=request.url.path,
+        exc_type=type(exc).__name__,
+        exc_info=exc,
+    )
+    headers = {"X-Request-ID": req_id, **_cors_headers_for_request(request)}
     return JSONResponse(
         status_code=500,
-        content={"detail": "An unexpected error occurred.", "code": "INTERNAL_ERROR"},
-        headers=_cors_headers_for_request(request),
+        content={
+            "detail": "An unexpected error occurred.",
+            "code": "INTERNAL_ERROR",
+            "request_id": req_id,
+        },
+        headers=headers,
     )
 
 
@@ -136,8 +165,8 @@ async def health_check():
     Returns 200 when healthy, 503 when degraded.
     Does NOT expose secrets or infrastructure details.
     """
-    from sqlalchemy import text
     import redis.asyncio as aioredis
+    from sqlalchemy import text
 
     health = {
         "status": "ok",

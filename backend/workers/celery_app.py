@@ -1,4 +1,4 @@
-﻿"""Celery app. Spec Section 60."""
+"""Celery app. Spec Section 60."""
 from celery import Celery
 from app.config.settings import get_settings
 settings = get_settings()

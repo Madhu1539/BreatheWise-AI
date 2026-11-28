@@ -8,8 +8,8 @@ Spec §35 — Prompt Strategy:
   - AI must NOT provide medical diagnoses
 """
 from __future__ import annotations
-from typing import List, Optional
 
+from typing import List, Optional
 
 SYSTEM_PROMPT_EN = """You are BreatheWise AI, a formal, science-backed urban air quality and household protection advisor for India.
 

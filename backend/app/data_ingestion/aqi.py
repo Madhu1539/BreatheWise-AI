@@ -1,6 +1,8 @@
 """NAQI computation per CPCB guidelines. Spec Section 26."""
 from __future__ import annotations
+
 from typing import NamedTuple
+
 
 class AQIBreakpoint(NamedTuple):
     bp_lo: float; bp_hi: float; aqi_lo: int; aqi_hi: int

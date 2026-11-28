@@ -1,6 +1,9 @@
-﻿"""Open-Meteo weather + AQ forecast connector. Spec Section 25.2."""
+"""Open-Meteo weather + AQ forecast connector. Spec Section 25.2."""
 from __future__ import annotations
-import httpx, structlog
+
+import httpx
+import structlog
+
 logger = structlog.get_logger(__name__)
 WEATHER_BASE = "https://api.open-meteo.com/v1"
 AQ_BASE = "https://air-quality-api.open-meteo.com/v1"

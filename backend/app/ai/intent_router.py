@@ -1,10 +1,13 @@
 """Two-stage intent router. Spec Section 73.3."""
 from __future__ import annotations
+
 import re
-import structlog
 from enum import Enum
-from app.ai.providers.base import LLMMessage
+
+import structlog
+
 from app.ai.llm_service import get_llm_provider
+from app.ai.providers.base import LLMMessage
 
 logger = structlog.get_logger(__name__)
 

@@ -13,7 +13,6 @@ from sqlalchemy.orm import DeclarativeBase
 
 from app.config.settings import get_settings
 
-
 settings = get_settings()
 
 # ------------------------------------------------------------------ #
@@ -51,7 +50,6 @@ AsyncSessionLocal = async_sessionmaker(
 # ------------------------------------------------------------------ #
 class Base(DeclarativeBase):
     """All SQLAlchemy ORM models inherit from this."""
-    pass
 
 
 # ------------------------------------------------------------------ #

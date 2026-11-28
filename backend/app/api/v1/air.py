@@ -6,15 +6,13 @@ GET /air/stage?naqi=          — stage metadata and health advice
 GET /air/stations/nearby      — list monitoring stations nearby
 """
 from __future__ import annotations
-from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import get_db
-from app.security.auth import get_current_user
 from app.repositories.air_repository import AirRepository
-from app.data_ingestion.aqi import compute_naqi
+from app.security.auth import get_current_user
 
 router = APIRouter(prefix="/air", tags=["Air Quality"])
 
@@ -131,7 +129,7 @@ async def get_current_aqi(
     naqi = int(reading.get("naqi") or 0)
     stage = _naqi_to_stage(naqi)
 
-    from datetime import datetime, timezone, timedelta
+    from datetime import datetime, timedelta, timezone
     measured_at = reading.get("observed_at")  # actual DB column name
     is_stale = False
     if measured_at:

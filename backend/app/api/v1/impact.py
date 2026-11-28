@@ -1,16 +1,18 @@
 """Impact Engine endpoints. Spec Section 49.7."""
 from __future__ import annotations
-import structlog
-from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncSession
+
 from uuid import UUID
+
+import structlog
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.db.base import get_db
-from app.impact_engine.parameters import load_parameters
 from app.impact_engine.explain import build_full_impact
+from app.impact_engine.parameters import load_parameters
+from app.repositories.air_repository import AirRepository
 from app.schemas.impact import ImpactCompareRequest, ImpactCompareResponse
 from app.security.auth import get_current_user_id
-from app.repositories.air_repository import AirRepository
 
 router = APIRouter()
 logger = structlog.get_logger(__name__)

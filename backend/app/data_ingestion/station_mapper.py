@@ -1,6 +1,6 @@
 """Station mapper — PostGIS ST_DWithin. Spec Section 25.4."""
 from __future__ import annotations
-from uuid import UUID
+
 import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

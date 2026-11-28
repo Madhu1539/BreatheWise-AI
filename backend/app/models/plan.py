@@ -5,15 +5,16 @@ Corresponds to spec Section 32 DDL.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, date
+from datetime import date, datetime
+from typing import TYPE_CHECKING
 
+from geoalchemy2 import Geography
 from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Date,
     DateTime,
     ForeignKey,
-    Integer,
     String,
     Text,
     UniqueConstraint,
@@ -21,10 +22,12 @@ from sqlalchemy import (
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
-from geoalchemy2 import Geography
 
 from app.db.base import Base
 
+if TYPE_CHECKING:
+    from app.models.household import Household, SavedPlace
+    from app.models.user import User
 
 # ================================================================
 # IMPACT ENGINE

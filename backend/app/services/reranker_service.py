@@ -3,6 +3,7 @@
 Falls back to hybrid score ordering when the model is unavailable (CPU-only or not installed).
 """
 from __future__ import annotations
+
 import logging
 from typing import List
 

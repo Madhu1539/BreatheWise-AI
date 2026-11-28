@@ -1,6 +1,19 @@
 """API v1 Router — aggregates all route modules."""
 from fastapi import APIRouter
-from app.api.v1 import auth, household, places, air, plans, indoor, impact, questions, alerts, community, privacy
+
+from app.api.v1 import (
+    air,
+    alerts,
+    auth,
+    community,
+    household,
+    impact,
+    indoor,
+    places,
+    plans,
+    privacy,
+    questions,
+)
 
 router = APIRouter()
 

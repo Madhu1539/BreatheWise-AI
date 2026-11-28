@@ -1,10 +1,12 @@
-﻿"""OpenAI provider. Spec Section 34.2."""
+"""OpenAI provider. Spec Section 34.2."""
 from __future__ import annotations
-from typing import AsyncIterator
+
 import structlog
 from openai import AsyncOpenAI
-from app.ai.providers.base import LLMProvider, LLMMessage, LLMResponse
+
+from app.ai.providers.base import LLMProvider, LLMResponse
 from app.config.settings import get_settings
+
 logger = structlog.get_logger(__name__)
 settings = get_settings()
 

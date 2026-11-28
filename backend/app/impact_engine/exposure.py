@@ -1,7 +1,9 @@
 """Exposure model. Spec Section 16.3."""
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Any
+
 from app.impact_engine.parameters import get_param
 
 IR_KEYS = {

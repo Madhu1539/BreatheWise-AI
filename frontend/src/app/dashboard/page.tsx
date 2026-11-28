@@ -6,7 +6,8 @@ import { Wind, Settings, RefreshCw, Loader2, AlertTriangle, MessageCircle, Zap, 
 import { useAuthStore } from "@/store/authStore";
 import { useAQIStore } from "@/store/aqiStore";
 import BottomNav from "@/components/ui/BottomNav";
-import api from "@/lib/api";
+import api, { getErrorMessage } from "@/lib/api";
+import { getCurrentCoords } from "@/lib/location";
 
 interface AirReadingData {
   naqi: number;
@@ -79,7 +80,7 @@ export default function DashboardPage() {
         setHistory([]);
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Could not fetch AQI. Check your connection.");
+      setError(getErrorMessage(e, "Could not fetch AQI. Check your connection."));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -89,24 +90,11 @@ export default function DashboardPage() {
   const getLocation = useCallback(() => {
     setLoading(true);
     setLocFallback(false);
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          const l = { lat: pos.coords.latitude, lon: pos.coords.longitude };
-          setLoc(l);
-          setLocFallback(false);
-          void fetchAQI(l.lat, l.lon);
-        },
-        () => {
-          setLocFallback(true);
-          void fetchAQI(28.6139, 77.2090);
-        },
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
-      );
-    } else {
-      setLocFallback(true);
-      void fetchAQI(28.6139, 77.2090);
-    }
+    void getCurrentCoords().then(({ lat, lon, isFallback }) => {
+      if (!isFallback) setLoc({ lat, lon });
+      setLocFallback(isFallback);
+      void fetchAQI(lat, lon);
+    });
   }, [fetchAQI]);
 
   useEffect(() => {
@@ -250,7 +238,8 @@ export default function DashboardPage() {
                 return (
                   <div key={pt.hour} role="listitem" className="flex-1 flex flex-col items-center gap-1" title={`${hr}: NAQI ${pt.avg_naqi}`}>
                     <div className="w-full bg-sky-500 rounded-t" style={{ height: `${pct}%` }} />
-                    <span className="text-[10px] text-gray-600">{hr}</span>
+                    <span aria-hidden="true" className="text-[10px] text-gray-600">{hr}</span>
+                    <span className="sr-only">{hr}: NAQI {pt.avg_naqi}</span>
                   </div>
                 );
               })}

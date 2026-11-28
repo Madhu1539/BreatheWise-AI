@@ -1,12 +1,16 @@
 """Auth API tests — Phase 2 verification."""
 from __future__ import annotations
+
 import socket
 import uuid
-import pytest
-from httpx import AsyncClient, ASGITransport
 from urllib.parse import urlparse
+
+import pytest
+from httpx import ASGITransport, AsyncClient
+
 from app.config.settings import get_settings
 from app.main import app
+
 
 def _is_db_online() -> bool:
     try:

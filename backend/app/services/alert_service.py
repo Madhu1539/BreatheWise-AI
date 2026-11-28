@@ -1,5 +1,6 @@
 """Alert service — evaluates threshold subscriptions against alert_subscriptions table."""
 from __future__ import annotations
+
 import logging
 import uuid
 from dataclasses import dataclass

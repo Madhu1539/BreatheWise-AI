@@ -1,8 +1,10 @@
 """Gemini provider. Spec Section 34.2."""
 from __future__ import annotations
-import structlog
+
 import google.generativeai as genai
-from app.ai.providers.base import LLMProvider, LLMMessage, LLMResponse
+import structlog
+
+from app.ai.providers.base import LLMProvider, LLMResponse
 from app.config.settings import get_settings
 
 logger = structlog.get_logger(__name__)
@@ -14,8 +16,14 @@ FALLBACK_MODELS = ["gemini-3-flash-preview", "gemini-3.1-flash-lite-preview"]
 class GeminiProvider(LLMProvider):
     def __init__(self):
         key = settings.gemini_api_key or settings.ai_api_key
-        genai.configure(api_key=key)
+        self._has_key = bool(key and key.strip())
+        if self._has_key:
+            genai.configure(api_key=key)
         self._mn = settings.ai_model if "gemini" in (settings.ai_model or "") else "gemini-3-flash-preview"
+
+    def _ensure_configured(self) -> None:
+        if not self._has_key:
+            raise ValueError("GEMINI_API_KEY is not configured.")
 
     @property
     def model_name(self):
@@ -39,6 +47,7 @@ class GeminiProvider(LLMProvider):
         return models
 
     async def complete(self, messages, temperature=0.3, max_tokens=1024, response_format=None):
+        self._ensure_configured()
         sys_inst = self._sys(messages)
         user_msg = self._last_user(messages)
         cfg = genai.GenerationConfig(temperature=temperature, max_output_tokens=max_tokens)
@@ -62,6 +71,7 @@ class GeminiProvider(LLMProvider):
         raise last_exc  # type: ignore[misc]
 
     async def stream(self, messages, temperature=0.3, max_tokens=1024):
+        self._ensure_configured()
         sys_inst = self._sys(messages)
         user_msg = self._last_user(messages)
         cfg = genai.GenerationConfig(temperature=temperature, max_output_tokens=max_tokens)
@@ -82,6 +92,7 @@ class GeminiProvider(LLMProvider):
             raise last_exc
 
     async def embed(self, text: str) -> list[float]:
+        self._ensure_configured()
         emb_model = settings.embedding_model or "gemini-embedding-001"
         if not emb_model.startswith("models/"):
             emb_model = f"models/{emb_model}"

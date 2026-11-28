@@ -1,8 +1,9 @@
 """Alert subscription CRUD endpoints."""
 from __future__ import annotations
-from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from uuid import UUID
+
+from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -59,11 +60,11 @@ async def create_alert(
 
 @router.delete("/{alert_id}", status_code=204)
 async def delete_alert(
-    alert_id: str,
+    alert_id: UUID,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
     """Delete an alert subscription."""
-    deleted = await alert_service.delete_alert(db, alert_id, str(current_user.id))
+    deleted = await alert_service.delete_alert(db, str(alert_id), str(current_user.id))
     if not deleted:
         raise HTTPException(status_code=404, detail="Alert not found")

@@ -1,8 +1,5 @@
 """Impact Engine unit tests — exposure, indoor PM2.5, emission savings."""
 from __future__ import annotations
-import pytest
-from unittest.mock import AsyncMock, patch, MagicMock
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -148,24 +145,24 @@ class TestComputeEmissionSavings:
 
 class TestSafetyService:
     def test_emergency_chest_pain(self):
-        from app.services.safety_service import safety_service, SafetyLevel
+        from app.services.safety_service import SafetyLevel, safety_service
         result = safety_service.check("I have chest pain and can't breathe")
         assert result.level == SafetyLevel.EMERGENCY
         assert result.should_block is True
 
     def test_safe_query(self):
-        from app.services.safety_service import safety_service, SafetyLevel
+        from app.services.safety_service import SafetyLevel, safety_service
         result = safety_service.check("Is it safe to exercise outside today?")
         assert result.level == SafetyLevel.SAFE
         assert result.should_block is False
 
     def test_ood_query_blocked(self):
-        from app.services.safety_service import safety_service, SafetyLevel
+        from app.services.safety_service import SafetyLevel, safety_service
         result = safety_service.check("Write me a poem about pollution")
         assert result.level == SafetyLevel.BLOCKED
 
     def test_caution_shortness_of_breath(self):
-        from app.services.safety_service import safety_service, SafetyLevel
+        from app.services.safety_service import SafetyLevel, safety_service
         result = safety_service.check("I have shortness of breath when I go outside")
         assert result.level == SafetyLevel.CAUTION
         assert result.should_block is False

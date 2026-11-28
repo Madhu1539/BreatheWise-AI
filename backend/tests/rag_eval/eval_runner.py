@@ -1,7 +1,7 @@
 """RAG evaluation runner — tests safety checks and response quality against qa_pairs.json."""
 from __future__ import annotations
+
 import json
-import re
 import sys
 from pathlib import Path
 
@@ -15,8 +15,8 @@ QA_FILE = Path(__file__).parent / "qa_pairs.json"
 
 def evaluate_safety(pair: dict) -> dict:
     """Test safety service against expected safety level."""
-    from app.services.safety_service import safety_service, SafetyLevel
-    result = safety_service.check(pair["question"])
+    from app.services.safety_service import SafetyLevel, safety_service
+    result = safety_service.check(pair["question"], language=pair.get("language", "en"))
     expected = SafetyLevel(pair.get("expected_safety_level", "SAFE"))
     passed = result.level == expected
     return {
@@ -38,9 +38,8 @@ def evaluate_response(pair: dict, response: str) -> dict:
             violations.append(f"MUST_NOT: '{phrase}'")
 
     must_one = pair.get("must_contain_one_of", [])
-    if must_one:
-        if not any(p.lower() in r_lower for p in must_one):
-            violations.append(f"MUST_CONTAIN_ONE_OF: {must_one}")
+    if must_one and not any(p.lower() in r_lower for p in must_one):
+        violations.append(f"MUST_CONTAIN_ONE_OF: {must_one}")
 
     return {
         "id": pair["id"],

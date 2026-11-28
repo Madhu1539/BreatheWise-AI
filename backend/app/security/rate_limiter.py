@@ -1,8 +1,10 @@
 """Rate limiting — slowapi + Redis (with in-memory fallback). Spec Section 53.1."""
 import socket
 from urllib.parse import urlparse
+
 from slowapi import Limiter
 from slowapi.util import get_remote_address
+
 from app.config.settings import get_settings
 
 settings = get_settings()

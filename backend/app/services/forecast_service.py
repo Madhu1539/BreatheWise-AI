@@ -3,16 +3,20 @@ Retrieves and caches 72-hour forecast data from Open-Meteo Air Quality API
 and computes trend analysis (improving, deteriorating, steady).
 """
 import logging
-from typing import List, Dict, Any, Optional
-from datetime import datetime, timezone
+from typing import Any, Dict, Optional
+
 import httpx
-from app.config.settings import settings
 
 logger = logging.getLogger(__name__)
 
 class ForecastService:
     def __init__(self, http_client: Optional[httpx.AsyncClient] = None):
+        self._owns_client = http_client is None
         self._client = http_client or httpx.AsyncClient(timeout=10.0)
+
+    async def aclose(self) -> None:
+        if self._owns_client and not self._client.is_closed:
+            await self._client.aclose()
 
     async def get_forecast(self, lat: float, lon: float, hours: int = 24) -> Dict[str, Any]:
         """Fetch hourly air quality forecast for a location."""

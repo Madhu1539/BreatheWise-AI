@@ -1,9 +1,14 @@
-﻿"""Impact parameter loader — NEVER hardcode. Spec Section 16.2."""
+"""Impact parameter loader — NEVER hardcode. Spec Section 16.2."""
 from __future__ import annotations
-import json, structlog
+
+import json
+
+import structlog
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.plan import ImpactParameter
+
 logger = structlog.get_logger(__name__)
 _cache: dict = {}; _cv: str | None = None
 CURRENT_VERSION = "1.0"

@@ -1,4 +1,4 @@
-﻿"""Data quality checks. Spec Section 27."""
+"""Data quality checks. Spec Section 27."""
 PLAUSIBLE = {"pm25":(0,999),"pm10":(0,1500),"no2":(0,3000),"o3":(0,1500),"co":(0,150000),"so2":(0,5000)}
 
 def check_reading(r: dict) -> str:

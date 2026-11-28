@@ -1,10 +1,13 @@
-﻿"""Household schemas. Spec Section 49.2."""
+"""Household schemas. Spec Section 49.2."""
 from __future__ import annotations
-from decimal import Decimal
-from uuid import UUID
+
 from datetime import datetime
+from decimal import Decimal
 from typing import List
+from uuid import UUID
+
 from pydantic import BaseModel, Field, field_validator
+
 
 class HouseholdUpdate(BaseModel):
     city: str | None = Field(default=None, max_length=100)

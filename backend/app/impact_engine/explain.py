@@ -1,9 +1,12 @@
-﻿"""Build ImpactOutputObject. Spec Section 16.6."""
+"""Build ImpactOutputObject. Spec Section 16.6."""
 from __future__ import annotations
-from dataclasses import dataclass, asdict
+
+from dataclasses import asdict, dataclass
+
+from app.impact_engine.emissions import compute_emission_savings
 from app.impact_engine.exposure import ExposureInput, compute_exposure
 from app.impact_engine.indoor_model import IndoorModelInput, compute_indoor_pm25
-from app.impact_engine.emissions import compute_emission_savings
+
 
 @dataclass
 class ImpactOutputObject:

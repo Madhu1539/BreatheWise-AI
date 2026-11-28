@@ -1,9 +1,11 @@
 """Planner service — daily action plans using real PostgreSQL schema."""
 from __future__ import annotations
+
 import json
 import uuid
-from datetime import date, datetime, timezone, timedelta
+from datetime import date, datetime, timedelta, timezone
 from uuid import UUID
+
 import structlog
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession

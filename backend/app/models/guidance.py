@@ -5,7 +5,8 @@ Corresponds to spec Section 32 DDL.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, date
+from datetime import date, datetime
+from typing import TYPE_CHECKING
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
@@ -21,8 +22,11 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.db.base import Base
 from app.config.settings import get_settings
+from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.air import DataSource
 
 settings = get_settings()
 VECTOR_DIM = settings.embedding_dimensions  # 1536 for text-embedding-3-small

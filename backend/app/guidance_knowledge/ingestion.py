@@ -1,5 +1,6 @@
 """Guidance knowledge ingestion pipeline — aligned with guidance_documents & guidance_chunks schema."""
 from __future__ import annotations
+
 import hashlib
 import logging
 import uuid

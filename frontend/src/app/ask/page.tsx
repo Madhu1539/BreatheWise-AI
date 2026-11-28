@@ -1,10 +1,11 @@
 "use client";
 import React, { useEffect, useState, useRef } from "react";
-import { useRouter } from "next/navigation";
 import { MessageCircle, Send, Loader2, Bot, User } from "lucide-react";
-import { useAuthStore } from "@/store/authStore";
 import BottomNav from "@/components/ui/BottomNav";
-import { API_BASE, fetchWithAuth } from "@/lib/api";
+import { FormattedMessage } from "@/components/ask/FormattedMessage";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { API_BASE, fetchWithAuth, getErrorMessage } from "@/lib/api";
+import { getCurrentCoords } from "@/lib/location";
 
 const BASE = API_BASE;
 
@@ -23,97 +24,8 @@ const SUGGESTED = [
   "Should I wear a mask today?",
 ];
 
-function renderInline(text: string): React.ReactNode[] {
-  const tokens = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
-  return tokens.map((part, idx) => {
-    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
-      return <strong key={idx} className="font-semibold text-gray-900">{part.slice(2, -2)}</strong>;
-    }
-    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
-      return <em key={idx} className="italic">{part.slice(1, -1)}</em>;
-    }
-    return <React.Fragment key={idx}>{part}</React.Fragment>;
-  });
-}
-
-function FormattedMessage({ content }: { content: string }) {
-  const lines = content.split(/\r?\n/);
-  const blocks: React.ReactNode[] = [];
-  let listItems: string[] = [];
-  let listType: "ul" | "ol" | null = null;
-
-  const flushList = (keyPrefix: number) => {
-    if (!listType || listItems.length === 0) return;
-    if (listType === "ul") {
-      blocks.push(
-        <ul key={`ul-${keyPrefix}`} className="list-disc pl-5 space-y-1.5 my-2 text-gray-700">
-          {listItems.map((item, i) => (
-            <li key={i} className="leading-relaxed">{renderInline(item)}</li>
-          ))}
-        </ul>
-      );
-    } else {
-      blocks.push(
-        <ol key={`ol-${keyPrefix}`} className="list-decimal pl-5 space-y-1.5 my-2 text-gray-700">
-          {listItems.map((item, i) => (
-            <li key={i} className="leading-relaxed">{renderInline(item)}</li>
-          ))}
-        </ol>
-      );
-    }
-    listItems = [];
-    listType = null;
-  };
-
-  lines.forEach((rawLine, idx) => {
-    const line = rawLine.trim();
-    if (!line) {
-      flushList(idx);
-      return;
-    }
-
-    const headingMatch = line.match(/^#{1,4}\s+(.+)$/);
-    if (headingMatch) {
-      flushList(idx);
-      blocks.push(
-        <h4 key={`h-${idx}`} className="font-semibold text-gray-900 text-sm mt-3 mb-1 first:mt-0">
-          {renderInline(headingMatch[1])}
-        </h4>
-      );
-      return;
-    }
-
-    const ulMatch = line.match(/^[-*•]\s+(.+)$/);
-    if (ulMatch) {
-      if (listType === "ol") flushList(idx);
-      listType = "ul";
-      listItems.push(ulMatch[1]);
-      return;
-    }
-
-    const olMatch = line.match(/^\d+\.\s+(.+)$/);
-    if (olMatch) {
-      if (listType === "ul") flushList(idx);
-      listType = "ol";
-      listItems.push(olMatch[1]);
-      return;
-    }
-
-    flushList(idx);
-    blocks.push(
-      <p key={`p-${idx}`} className="leading-relaxed text-gray-800 my-1.5 first:mt-0 last:mb-0">
-        {renderInline(line)}
-      </p>
-    );
-  });
-
-  flushList(lines.length);
-  return <div className="space-y-0.5 text-sm">{blocks}</div>;
-}
-
 export default function AskPage() {
-  const router = useRouter();
-  const accessToken = useAuthStore((s) => s.accessToken);
+  const accessToken = useRequireAuth();
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
   const [streaming, setStreaming] = useState(false);
@@ -122,22 +34,19 @@ export default function AskPage() {
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
+    let active = true;
     const id = window.setTimeout(() => setSessionId(crypto.randomUUID()), 0);
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => setCoords({ lat: pos.coords.latitude, lon: pos.coords.longitude }),
-        () => {},
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
-      );
-    }
-    return () => window.clearTimeout(id);
+    void getCurrentCoords().then(({ lat, lon, isFallback }) => {
+      if (active && !isFallback) setCoords({ lat, lon });
+    });
+    return () => {
+      active = false;
+      window.clearTimeout(id);
+    };
   }, []);
 
   useEffect(() => {
-    if (!accessToken) {
-      router.replace("/auth/login");
-      return;
-    }
+    if (!accessToken) return;
     const id = window.setTimeout(() => {
       setMessages([
         {
@@ -148,7 +57,7 @@ export default function AskPage() {
       ]);
     }, 0);
     return () => window.clearTimeout(id);
-  }, [accessToken, router]);
+  }, [accessToken]);
 
   useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
@@ -199,7 +108,7 @@ export default function AskPage() {
         }
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Sorry, I could not process your question.";
+      const msg = getErrorMessage(err, "Sorry, I could not process your question.");
       setMessages((prev) => prev.map((m) => m.id === assistantId ? { ...m, content: msg, streaming: false } : m));
     } finally {
       setMessages((prev) => prev.map((m) => m.id === assistantId ? { ...m, streaming: false } : m));

@@ -1,5 +1,6 @@
 """Global pytest configuration and fixtures for BreatheWise AI backend."""
 from __future__ import annotations
+
 import sys
 from pathlib import Path
 
@@ -10,6 +11,7 @@ if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
 import pytest
+
 from app.security.rate_limiter import limiter
 
 # Disable slowapi rate limiter across test sessions to prevent 429 errors

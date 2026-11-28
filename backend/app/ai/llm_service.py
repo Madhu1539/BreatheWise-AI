@@ -4,10 +4,11 @@ The ONLY way any service may call an LLM is through this module.
 Direct SDK calls (openai.*, google.generativeai.*) are PROHIBITED outside providers/.
 """
 from __future__ import annotations
+
 from functools import lru_cache
 from typing import AsyncIterator, List
 
-from app.ai.providers.base import LLMProvider, LLMMessage, LLMResponse
+from app.ai.providers.base import LLMMessage, LLMProvider, LLMResponse
 from app.config.settings import get_settings
 
 

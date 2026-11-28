@@ -1,4 +1,4 @@
-﻿"""AI response validators. Spec Section 54."""
+"""AI response validators. Spec Section 54."""
 def validate_response(response: str, context: str) -> tuple[bool, str | None]:
     out_of_domain = ["stock price","cricket score","bollywood","recipe","relationship advice"]
     rl = response.lower()

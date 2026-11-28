@@ -1,7 +1,10 @@
-﻿"""Indoor air mass-balance model. Spec Section 16.4."""
+"""Indoor air mass-balance model. Spec Section 16.4."""
 from __future__ import annotations
+
 from dataclasses import dataclass
+
 from app.impact_engine.parameters import get_param
+
 ACH_KEYS = {"ac":"indoor_infiltration_rate_ac_sealed","fan":"indoor_infiltration_rate_fan_ventilated",
             "natural":"indoor_infiltration_rate_natural","mixed":"indoor_infiltration_rate_fan_ventilated"}
 

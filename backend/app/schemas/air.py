@@ -1,7 +1,8 @@
-from pydantic import BaseModel, Field
-from typing import Optional, Dict, List
 from datetime import datetime
 from enum import IntEnum
+from typing import Dict, List, Optional
+
+from pydantic import BaseModel, Field
 
 
 class AQIStageEnum(IntEnum):

@@ -1,13 +1,15 @@
 """Plans endpoints. Spec Section 49.5 — raw SQL matching real PostgreSQL schema."""
 from __future__ import annotations
+
+from uuid import UUID
+
 import structlog
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
-from uuid import UUID
 
-from app.db.base import get_db
 from app.data_ingestion.aqi import get_naqi_category
+from app.db.base import get_db
 from app.repositories.air_repository import AirRepository
 from app.repositories.household_repository import HouseholdRepository
 from app.security.auth import get_current_user_id

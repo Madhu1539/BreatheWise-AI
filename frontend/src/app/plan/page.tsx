@@ -5,7 +5,8 @@ import { Layers, RefreshCw, Loader2, ChevronRight, CheckCircle2, Clock, AlertCir
 import { useAuthStore } from "@/store/authStore";
 import { useAQIStore } from "@/store/aqiStore";
 import BottomNav from "@/components/ui/BottomNav";
-import api from "@/lib/api";
+import api, { getErrorMessage } from "@/lib/api";
+import { getCurrentCoords } from "@/lib/location";
 
 interface PlanActionItem {
   id: string;
@@ -28,9 +29,9 @@ interface DailyPlan {
 
 const PRIORITY_STYLES: Record<string, { badge: string }> = {
   URGENT: { badge: "bg-red-50 text-red-800 border border-red-200" },
-  HIGH:   { badge: "bg-orange-50 text-orange-800 border border-orange-200" },
+  HIGH: { badge: "bg-orange-50 text-orange-800 border border-orange-200" },
   MEDIUM: { badge: "bg-yellow-50 text-yellow-800 border border-yellow-200" },
-  LOW:    { badge: "bg-green-50 text-green-800 border border-green-200" },
+  LOW: { badge: "bg-green-50 text-green-800 border border-green-200" },
 };
 
 export default function PlanPage() {
@@ -62,25 +63,16 @@ export default function PlanPage() {
   }, [accessToken, loadPlan, router]);
 
   async function generatePlan() {
-    setGenerating(true); setError("");
-    const doGenerate = async (lat: number, lon: number) => {
-      try {
-        const res = (await api.plans.generate(lat, lon)) as DailyPlan;
-        setPlan(res);
-      } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : "Could not generate plan.");
-      } finally {
-        setGenerating(false);
-      }
-    };
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => { void doGenerate(pos.coords.latitude, pos.coords.longitude); },
-        () => { void doGenerate(28.6139, 77.2090); },
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
-      );
-    } else {
-      void doGenerate(28.6139, 77.2090);
+    setGenerating(true);
+    setError("");
+    try {
+      const { lat, lon } = await getCurrentCoords();
+      const res = (await api.plans.generate(lat, lon)) as DailyPlan;
+      setPlan(res);
+    } catch (e: unknown) {
+      setError(getErrorMessage(e, "Could not generate plan."));
+    } finally {
+      setGenerating(false);
     }
   }
 

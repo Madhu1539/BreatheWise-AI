@@ -1,8 +1,13 @@
 """Seed initial data. Run: python -m app.db.seed"""
 from __future__ import annotations
-import asyncio, uuid, json
+
+import asyncio
+import json
+import uuid
 from datetime import date
+
 from sqlalchemy import text
+
 from app.db.base import AsyncSessionLocal
 
 DATA_SOURCES = [

@@ -1,24 +1,29 @@
 """JWT RS256/HS256 auth + Argon2id password hashing + JTI revocation. Spec Section 46."""
 from __future__ import annotations
+
+import base64
 import hashlib
+import logging
 import secrets
 import uuid
-import base64
 from datetime import datetime, timedelta, timezone
 from uuid import UUID
+
 import redis.asyncio as aioredis
 from argon2 import PasswordHasher
-from argon2.exceptions import VerifyMismatchError, VerificationError, InvalidHashError
+from argon2.exceptions import InvalidHashError, VerificationError, VerifyMismatchError
 from fastapi import Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.config.settings import get_settings
 from app.db.base import get_db
 from app.models.user import User
 
 settings = get_settings()
+logger = logging.getLogger(__name__)
 _ph = PasswordHasher(time_cost=2, memory_cost=65536, parallelism=2, hash_len=32, salt_len=16)
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/v1/auth/login")
 
@@ -103,8 +108,8 @@ async def validate_and_consume_refresh_token(raw: str) -> UUID | None:
         await r.aclose()
         if uid:
             return UUID(uid)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Redis unavailable during refresh token validation, using memory store: %s", exc)
     if hashed in _mem_refresh_tokens:
         uid_str, exp = _mem_refresh_tokens.pop(hashed)
         if exp > datetime.now(timezone.utc):
@@ -118,8 +123,8 @@ async def revoke_refresh_token(raw: str):
         r = await _redis()
         await r.delete(f"refresh:{hashed}")
         await r.aclose()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.debug("Redis unavailable during refresh token revocation: %s", exc)
     _mem_refresh_tokens.pop(hashed, None)
 
 

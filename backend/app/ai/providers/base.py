@@ -1,8 +1,10 @@
-﻿"""LLMProvider abstract interface. Spec Section 34.2. ONLY way to call any LLM."""
+"""LLMProvider abstract interface. Spec Section 34.2. ONLY way to call any LLM."""
 from __future__ import annotations
+
 from abc import ABC, abstractmethod
 from dataclasses import dataclass
 from typing import AsyncIterator
+
 
 @dataclass
 class LLMMessage:

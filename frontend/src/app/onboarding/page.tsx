@@ -26,6 +26,9 @@ export default function OnboardingPage() {
     if (!accessToken) {
       router.replace("/auth/login");
     }
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
   }, [accessToken, router]);
 
   const searchPlaces = useCallback(async (q: string) => {
@@ -84,7 +87,14 @@ export default function OnboardingPage() {
             <Wind className="text-sky-600 w-6 h-6" aria-hidden="true" />
             <span className="font-bold text-lg text-gray-900">BreatheWise</span>
           </div>
-          <div className="flex justify-center gap-2 mb-4" aria-label={`Step ${step} of 2`}>
+          <div
+            role="progressbar"
+            aria-valuenow={step}
+            aria-valuemin={1}
+            aria-valuemax={2}
+            aria-label={`Step ${step} of 2`}
+            className="flex justify-center gap-2 mb-4"
+          >
             {[1, 2].map((s) => (
               <div key={s} className={`h-2 rounded-full transition-all duration-300 ${s === step ? "w-8 bg-sky-600" : s < step ? "w-4 bg-sky-300" : "w-4 bg-gray-200"}`} />
             ))}
@@ -122,6 +132,8 @@ export default function OnboardingPage() {
                   {results.slice(0, 5).map((r, i) => (
                     <button
                       type="button"
+                      role="option"
+                      aria-selected={selected?.display_name === r.display_name}
                       key={i}
                       onClick={() => { setSelected(r); setResults([]); setQuery(r.display_name); }}
                       className="w-full text-left px-3 py-2.5 text-sm text-gray-700 hover:bg-sky-50 flex items-start gap-2"

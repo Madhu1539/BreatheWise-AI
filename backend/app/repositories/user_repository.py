@@ -1,9 +1,13 @@
-﻿"""User repository."""
+"""User repository."""
 from __future__ import annotations
+
 from uuid import UUID
-from sqlalchemy import select, delete
+
+from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.user import User
+
 
 class UserRepository:
     def __init__(self, db: AsyncSession): self.db = db

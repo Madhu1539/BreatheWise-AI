@@ -1,10 +1,13 @@
 """Household repository — raw SQL aligned with live PostgreSQL schema."""
 from __future__ import annotations
+
 import uuid
 from types import SimpleNamespace
 from uuid import UUID
+
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from app.models.household import Household
 
 

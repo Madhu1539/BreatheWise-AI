@@ -2,8 +2,9 @@
 Validates implementation against CPCB National AQI guidelines (2014).
 """
 from __future__ import annotations
-import pytest
-from app.data_ingestion.aqi import compute_sub_index, compute_naqi, get_naqi_category
+
+from app.data_ingestion.aqi import compute_naqi, compute_sub_index, get_naqi_category
+
 
 class TestSubIndexCalculations:
     def test_pm25_good_range(self):

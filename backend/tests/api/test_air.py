@@ -1,13 +1,16 @@
 """API Tests for Air Quality endpoints (/api/v1/air)."""
 from __future__ import annotations
+
 import uuid
 from datetime import datetime, timezone
+
 import pytest
 import pytest_asyncio
-from httpx import AsyncClient, ASGITransport
+from httpx import ASGITransport, AsyncClient
+
 from app.main import app
 from app.models.user import User
-from app.security.auth import get_current_user, create_access_token
+from app.security.auth import create_access_token, get_current_user
 
 TEST_USER_ID = uuid.uuid4()
 MOCK_USER = User(

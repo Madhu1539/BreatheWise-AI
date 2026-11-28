@@ -2,7 +2,8 @@
 Uses OpenStreetMap Nominatim with caching and polite user-agent rate limiting.
 """
 import logging
-from typing import Optional, Dict, Any
+from typing import Any, Dict, Optional
+
 import httpx
 
 logger = logging.getLogger(__name__)

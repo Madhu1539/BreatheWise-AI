@@ -1,20 +1,24 @@
 """Unit tests for Auth, Password validation, and JWT Token security."""
 from __future__ import annotations
+
 import uuid
+
 import pytest
-from pydantic import ValidationError
-from app.schemas.auth import RegisterRequest, LoginRequest
-from app.security.auth import (
-    hash_password,
-    verify_password,
-    create_access_token,
-    verify_access_token,
-    revoke_access_token,
-    create_refresh_token,
-    _hash_rt,
-)
-from app.config.settings import Settings
 from fastapi import HTTPException
+from pydantic import ValidationError
+
+from app.config.settings import Settings
+from app.schemas.auth import RegisterRequest
+from app.security.auth import (
+    _hash_rt,
+    create_access_token,
+    create_refresh_token,
+    hash_password,
+    revoke_access_token,
+    verify_access_token,
+    verify_password,
+)
+
 
 class TestPasswordHashing:
     def test_hash_and_verify_correct_password(self):
@@ -75,7 +79,7 @@ class TestPasswordSchemaValidation:
 class TestJWTTokenSecurity:
     def test_create_and_verify_access_token(self):
         user_id = uuid.uuid4()
-        token, exp = create_access_token(user_id)
+        token, _exp = create_access_token(user_id)
         assert isinstance(token, str)
         payload = verify_access_token(token)
         assert payload["sub"] == str(user_id)
@@ -83,7 +87,7 @@ class TestJWTTokenSecurity:
         assert "exp" in payload
 
     def test_refresh_token_hashing(self):
-        rt, exp = create_refresh_token(uuid.uuid4())
+        rt, _exp = create_refresh_token(uuid.uuid4())
         assert len(rt) > 20
         h1 = _hash_rt(rt)
         h2 = _hash_rt(rt)

@@ -1,9 +1,14 @@
 """Indoor air quality service — computes indoor PM2.5 and purifier recommendations."""
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import List, Optional
 
-from app.impact_engine.indoor_model import IndoorModel, IndoorModelInput, compute_indoor_pm25
+from app.impact_engine.indoor_model import (
+    IndoorModel,
+    IndoorModelInput,
+    compute_indoor_pm25,
+)
 
 
 @dataclass

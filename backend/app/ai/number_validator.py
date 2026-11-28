@@ -3,7 +3,7 @@ Detects ungrounded impact statistics and prevents LLM from fabricating
 exposure reduction percentages or avoided DALYs without Impact Engine grounding.
 """
 import re
-from typing import List, Dict, Any
+from typing import Any, Dict, List
 
 PERCENT_REDUCTION_REGEX = re.compile(
     r"(\b\d{1,3}(?:\.\d+)?\s*%\s*(?:reduction|decrease|drop|lower|less exposure))",
@@ -20,8 +20,8 @@ class NumberValidator:
     @staticmethod
     def audit_claims(
         response_text: str,
-        allowed_percentages: List[float] = None,
-        allowed_cadr: List[float] = None,
+        allowed_percentages: List[float] | None = None,
+        allowed_cadr: List[float] | None = None,
     ) -> Dict[str, Any]:
         """Flag potential ungrounded calculations in LLM response."""
         flags: List[str] = []

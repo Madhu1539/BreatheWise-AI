@@ -1,7 +1,9 @@
 """Emission savings model. Spec Section 16.5."""
 from __future__ import annotations
+
 from dataclasses import dataclass
 from typing import Any
+
 from app.impact_engine.parameters import get_param
 
 MODE_KEYS = {

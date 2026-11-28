@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
+from typing import TYPE_CHECKING, ClassVar
 
 from geoalchemy2 import Geography
 from sqlalchemy import (
@@ -24,6 +25,9 @@ from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+
+if TYPE_CHECKING:
+    from app.models.guidance import GuidanceDocument
 
 
 class DataSource(Base):
@@ -116,7 +120,7 @@ class AirReading(Base):
 
     # Composite primary key for partitioned table
     # id is the second part (observed_at is first for range partitioning)
-    __mapper_args__ = {"primary_key": [observed_at, id]}
+    __mapper_args__: ClassVar[dict] = {"primary_key": [observed_at, id]}
 
     # Relationships
     station: Mapped["Station"] = relationship("Station", back_populates="readings")

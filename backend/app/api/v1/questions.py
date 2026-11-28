@@ -6,6 +6,7 @@ Flow:
   GET  /questions/stream -> retrieve chunks -> rerank -> LLM stream -> SSE
 """
 from __future__ import annotations
+
 import asyncio
 import json
 import logging
@@ -19,21 +20,29 @@ from pydantic import BaseModel, Field
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.db.base import get_db
-from app.security.auth import get_current_user
 from app.ai.intent_router import intent_router
 from app.ai.llm_service import get_llm_service
 from app.ai.prompts.daily_decision_prompt_v1 import build_air_quality_qa_prompt
+from app.db.base import get_db
 from app.repositories.air_repository import AirRepository
-from app.services.safety_service import safety_service, SafetyLevel
-from app.services.retrieval_service import retrieval_service
+from app.security.auth import get_current_user
 from app.services.reranker_service import reranker_service
+from app.services.retrieval_service import retrieval_service
+from app.services.safety_service import SafetyLevel, safety_service
 
 router = APIRouter(prefix="/questions", tags=["AI Assistant"])
 logger = logging.getLogger(__name__)
 
-# In-memory question store (replace with Redis in production)
+# Bounded in-memory question handoff store (evicts oldest entries beyond cap)
+_MAX_QUESTION_STORE = 500
 _question_store: dict[str, dict] = {}
+
+
+def _store_question(question_id: str, entry: dict) -> None:
+    if len(_question_store) >= _MAX_QUESTION_STORE:
+        oldest_key = next(iter(_question_store))
+        _question_store.pop(oldest_key, None)
+    _question_store[question_id] = entry
 
 
 class QuestionRequest(BaseModel):
@@ -61,19 +70,22 @@ async def submit_question(
     safety = safety_service.check(body.question, language=body.language)
 
     question_id = str(uuid.uuid4())
-    _question_store[question_id] = {
-        "question_id": question_id,
-        "question": body.question,
-        "session_id": body.session_id,
-        "user_id": str(current_user.id),
-        "language": body.language,
-        "lat": body.lat,
-        "lon": body.lon,
-        "safety_level": safety.level,
-        "safety_message": safety.message,
-        "safety_disclaimer": safety.redirect_advice,
-        "created_at": datetime.now(timezone.utc).isoformat(),
-    }
+    _store_question(
+        question_id,
+        {
+            "question_id": question_id,
+            "question": body.question,
+            "session_id": body.session_id,
+            "user_id": str(current_user.id),
+            "language": body.language,
+            "lat": body.lat,
+            "lon": body.lon,
+            "safety_level": safety.level,
+            "safety_message": safety.message,
+            "safety_disclaimer": safety.redirect_advice,
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        },
+    )
 
     try:
         await db.execute(
@@ -113,7 +125,11 @@ async def stream_answer(
 ):
     """SSE stream endpoint. Streams answer tokens for a submitted question."""
     q_data = _question_store.get(question_id)
-    if not q_data or q_data["user_id"] != str(current_user.id):
+    if (
+        not q_data
+        or q_data["user_id"] != str(current_user.id)
+        or q_data.get("session_id") != session_id
+    ):
         raise HTTPException(status_code=404, detail="Question not found")
 
     return StreamingResponse(
@@ -223,8 +239,8 @@ async def _stream_generator(q_data: dict, db: AsyncSession) -> AsyncIterator[str
             {"resp": full_response[:5000], "qid": q_data.get("question_id")},
         )
         await db.commit()
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Could not persist streamed response: %s", exc)
 
 
 @router.get("/history")

@@ -1,17 +1,27 @@
-﻿"""Normalise raw readings + compute NAQI. Spec Section 26."""
+"""Normalise raw readings + compute NAQI. Spec Section 26."""
 from __future__ import annotations
+
 from datetime import datetime, timezone
+
 from app.data_ingestion.aqi import compute_naqi
 from app.data_ingestion.quality import check_reading
 
+
 def _sf(v):
-    try: return float(v) if v is not None else None
-    except: return None
+    try:
+        return float(v) if v is not None else None
+    except (ValueError, TypeError):
+        return None
+
 
 def _dt(v):
-    if isinstance(v, datetime): return v.astimezone(timezone.utc)
-    try: return datetime.fromisoformat(str(v).replace("Z","+00:00")).astimezone(timezone.utc)
-    except: return datetime.now(timezone.utc)
+    if isinstance(v, datetime):
+        return v.astimezone(timezone.utc) if v.tzinfo else v.replace(tzinfo=timezone.utc)
+    try:
+        parsed = datetime.fromisoformat(str(v))
+        return parsed.astimezone(timezone.utc) if parsed.tzinfo else parsed.replace(tzinfo=timezone.utc)
+    except (ValueError, TypeError):
+        return datetime.now(timezone.utc)
 
 def normalize_reading(raw: dict) -> dict:
     pm25=_sf(raw.get("pm25")); pm10=_sf(raw.get("pm10"))

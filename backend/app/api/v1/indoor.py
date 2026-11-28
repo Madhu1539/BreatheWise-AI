@@ -1,5 +1,6 @@
 """Indoor air quality recommendations endpoint."""
 from __future__ import annotations
+
 from typing import Optional
 
 from fastapi import APIRouter, Depends, Query
@@ -7,11 +8,11 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import get_db
-from app.security.auth import get_current_user
-from app.services.indoor_service import indoor_service
 from app.impact_engine.parameters import load_parameters
 from app.repositories.air_repository import AirRepository
 from app.repositories.household_repository import HouseholdRepository
+from app.security.auth import get_current_user
+from app.services.indoor_service import indoor_service
 
 router = APIRouter(prefix="/indoor", tags=["Indoor Air Quality"])
 

@@ -1,9 +1,10 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { useAuthStore } from "@/store/authStore";
 import BottomNav from "@/components/ui/BottomNav";
-import api from "@/lib/api";
+import api, { getErrorMessage } from "@/lib/api";
+import { getCurrentCoords } from "@/lib/location";
 import { ShieldCheck, Wind, AlertTriangle, ArrowRight, RefreshCw, Home } from "lucide-react";
 
 interface PurifierRec {
@@ -29,6 +30,7 @@ export default function IndoorPage() {
   const router = useRouter();
   const accessToken = useAuthStore((s) => s.accessToken);
   const [roomVolume, setRoomVolume] = useState<number>(50);
+  const initialVolumeRef = useRef(roomVolume);
   const [data, setData] = useState<IndoorRecResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,23 +39,11 @@ export default function IndoorPage() {
     setLoading(true);
     setError(null);
     try {
-      const getCoords = (): Promise<{ lat: number; lon: number }> =>
-        new Promise((resolve) => {
-          if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-              (p) => resolve({ lat: p.coords.latitude, lon: p.coords.longitude }),
-              () => resolve({ lat: 28.6139, lon: 77.209 }),
-              { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
-            );
-          } else {
-            resolve({ lat: 28.6139, lon: 77.209 });
-          }
-        });
-      const { lat, lon } = await getCoords();
+      const { lat, lon } = await getCurrentCoords();
       const json = (await api.indoor.recommendations(lat, lon, vol)) as IndoorRecResponse;
       setData(json);
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Network error");
+      setError(getErrorMessage(err, "Network error"));
     } finally {
       setLoading(false);
     }
@@ -64,9 +54,9 @@ export default function IndoorPage() {
       router.push("/auth/login");
       return;
     }
-    const id = window.setTimeout(() => { void fetchRecommendations(roomVolume); }, 0);
+    const id = window.setTimeout(() => { void fetchRecommendations(initialVolumeRef.current); }, 0);
     return () => window.clearTimeout(id);
-  }, [accessToken, fetchRecommendations, router]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [accessToken, fetchRecommendations, router]);
 
   const handleVolumeChange = (newVol: number) => {
     setRoomVolume(newVol);

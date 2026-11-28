@@ -1,10 +1,9 @@
 "use client";
-import { useEffect, useState, useCallback } from "react";
-import { useRouter } from "next/navigation";
-import { useAuthStore } from "@/store/authStore";
-import BottomNav from "@/components/ui/BottomNav";
-import api from "@/lib/api";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Users, ThumbsUp, MapPin, Plus, Check, AlertCircle } from "lucide-react";
+import BottomNav from "@/components/ui/BottomNav";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import api, { getErrorMessage } from "@/lib/api";
 
 interface CommunityAction {
   id: string;
@@ -28,8 +27,7 @@ interface CommunityGroup {
 }
 
 export default function CommunityPage() {
-  const router = useRouter();
-  const accessToken = useAuthStore((s) => s.accessToken);
+  const accessToken = useRequireAuth();
   const [activeTab, setActiveTab] = useState<"actions" | "groups">("actions");
   const [actions, setActions] = useState<CommunityAction[]>([]);
   const [groups, setGroups] = useState<CommunityGroup[]>([]);
@@ -39,6 +37,8 @@ export default function CommunityPage() {
   const [newActionTitle, setNewActionTitle] = useState("");
   const [newActionDesc, setNewActionDesc] = useState("");
   const [newActionType, setNewActionType] = useState("carpool");
+  const actionTitleRef = useRef<HTMLInputElement>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
 
   const loadData = useCallback(async () => {
     if (!accessToken) return;
@@ -53,28 +53,31 @@ export default function CommunityPage() {
         setGroups(data.groups || []);
       }
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Failed to load community data");
+      setError(getErrorMessage(err, "Failed to load community data"));
     } finally {
       setLoading(false);
     }
   }, [accessToken, activeTab]);
 
   useEffect(() => {
-    if (!accessToken) {
-      router.push("/auth/login");
-      return;
-    }
+    if (!accessToken) return;
     const id = window.setTimeout(() => { void loadData(); }, 0);
     return () => window.clearTimeout(id);
-  }, [accessToken, loadData, router]);
+  }, [accessToken, loadData]);
 
   useEffect(() => {
     if (!showNewActionModal) return;
+    previousFocusRef.current = document.activeElement as HTMLElement | null;
+    const focusTimer = window.setTimeout(() => actionTitleRef.current?.focus(), 0);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setShowNewActionModal(false);
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      window.clearTimeout(focusTimer);
+      window.removeEventListener("keydown", onKey);
+      previousFocusRef.current?.focus?.();
+    };
   }, [showNewActionModal]);
 
   const handleEndorse = async (actionId: string) => {
@@ -294,6 +297,9 @@ export default function CommunityPage() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="propose-action-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowNewActionModal(false);
+            }}
             className="fixed inset-0 bg-black/40 backdrop-blur-sm z-30 flex items-center justify-center p-4"
           >
             <div className="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl">
@@ -304,6 +310,7 @@ export default function CommunityPage() {
                     Action Title
                   </label>
                   <input
+                    ref={actionTitleRef}
                     id="comm-action-title"
                     type="text"
                     required

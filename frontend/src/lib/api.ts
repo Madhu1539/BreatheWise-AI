@@ -8,35 +8,45 @@ function resolveApiBase(): string {
 export const API_BASE = resolveApiBase();
 const BASE = API_BASE;
 
-export function getToken(): string | null {
+export function getErrorMessage(err: unknown, fallback: string): string {
+  return err instanceof Error && err.message ? err.message : fallback;
+}
+
+type PersistedAuthState = {
+  state?: {
+    accessToken?: string;
+    refreshToken?: string;
+  };
+};
+
+function readStoredToken(
+  storageKey: "access_token" | "refresh_token",
+  stateKey: "accessToken" | "refreshToken",
+  syncDirectKey = false
+): string | null {
   if (typeof window === "undefined") return null;
-  let tok = localStorage.getItem("access_token");
-  if (!tok) {
+  let token = localStorage.getItem(storageKey);
+  if (!token) {
     try {
       const stored = localStorage.getItem("breathewise-auth");
       if (stored) {
-        const parsed = JSON.parse(stored) as { state?: { accessToken?: string } };
-        tok = parsed?.state?.accessToken || null;
-        if (tok) localStorage.setItem("access_token", tok);
+        const parsed = JSON.parse(stored) as PersistedAuthState;
+        token = parsed?.state?.[stateKey] || null;
+        if (token && syncDirectKey) localStorage.setItem(storageKey, token);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore corrupted localStorage state */
+    }
   }
-  return tok;
+  return token;
+}
+
+export function getToken(): string | null {
+  return readStoredToken("access_token", "accessToken", true);
 }
 
 function getRefreshToken(): string | null {
-  if (typeof window === "undefined") return null;
-  let rt = localStorage.getItem("refresh_token");
-  if (!rt) {
-    try {
-      const stored = localStorage.getItem("breathewise-auth");
-      if (stored) {
-        const parsed = JSON.parse(stored) as { state?: { refreshToken?: string } };
-        rt = parsed?.state?.refreshToken || null;
-      }
-    } catch { /* ignore */ }
-  }
-  return rt;
+  return readStoredToken("refresh_token", "refreshToken", false);
 }
 
 async function tryRefresh(): Promise<string | null> {

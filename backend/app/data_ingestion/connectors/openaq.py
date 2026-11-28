@@ -1,7 +1,11 @@
-﻿"""OpenAQ v3 connector. Spec Section 25.1."""
+"""OpenAQ v3 connector. Spec Section 25.1."""
 from __future__ import annotations
-import httpx, structlog
+
+import httpx
+import structlog
+
 from app.config.settings import get_settings
+
 logger = structlog.get_logger(__name__)
 settings = get_settings()
 BASE = "https://api.openaq.org/v3"

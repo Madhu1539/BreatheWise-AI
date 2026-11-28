@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { Zap, Loader2, TrendingDown, Info, AlertCircle } from "lucide-react";
 import { useAuthStore } from "@/store/authStore";
 import BottomNav from "@/components/ui/BottomNav";
-import api from "@/lib/api";
+import api, { getErrorMessage } from "@/lib/api";
+import { getCurrentCoords } from "@/lib/location";
 
 interface ImpactResult {
   outdoor_pm25?: number;
@@ -57,13 +58,15 @@ export default function ImpactPage() {
       router.replace("/auth/login");
       return;
     }
-    if (navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => setForm((f) => ({ ...f, lat: pos.coords.latitude, lon: pos.coords.longitude })),
-        () => {},
-        { enableHighAccuracy: false, timeout: 6000, maximumAge: 300000 }
-      );
-    }
+    let active = true;
+    void getCurrentCoords().then(({ lat, lon, isFallback }) => {
+      if (active && !isFallback) {
+        setForm((f) => ({ ...f, lat, lon }));
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [accessToken, router]);
 
   async function calculate() {
@@ -86,7 +89,7 @@ export default function ImpactPage() {
       const res = (await api.impact.compare(payload)) as ImpactResult;
       setResult(res);
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : "Could not calculate impact. Try again.");
+      setError(getErrorMessage(e, "Could not calculate impact. Try again."));
     } finally {
       setLoading(false);
     }
