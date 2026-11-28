@@ -5,12 +5,12 @@ Spec �29.2:
   - Semantic boundary: paragraph / heading split preferred
   - Overlap: 50 tokens between consecutive chunks
 """
+
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import List
 
 
 @dataclass
@@ -31,7 +31,7 @@ OVERLAP_TOKENS = 50
 class DocumentParser:
     """Parses text documents and splits them into semantic chunks."""
 
-    def parse(self, path: Path) -> List[Chunk]:
+    def parse(self, path: Path) -> list[Chunk]:
         suffix = path.suffix.lower()
         if suffix in {".md", ".txt", ".rst"}:
             text = path.read_text(encoding="utf-8", errors="replace")
@@ -44,18 +44,20 @@ class DocumentParser:
             # Treat as plain text
             return self.chunk_text(path.read_text(encoding="utf-8", errors="replace"))
 
-    def _parse_pdf(self, path: Path) -> List[Chunk]:
+    def _parse_pdf(self, path: Path) -> list[Chunk]:
         try:
             import pypdf  # type: ignore
+
             reader = pypdf.PdfReader(str(path))
             text = "\n\n".join(page.extract_text() or "" for page in reader.pages)
             return self.chunk_text(text)
-        except ImportError:
-            raise RuntimeError("pypdf not installed. Run: pip install pypdf")
+        except ImportError as exc:
+            raise RuntimeError("pypdf not installed. Run: pip install pypdf") from exc
 
-    def _parse_html(self, path: Path) -> List[Chunk]:
+    def _parse_html(self, path: Path) -> list[Chunk]:
         try:
             from bs4 import BeautifulSoup  # type: ignore
+
             html = path.read_text(encoding="utf-8", errors="replace")
             soup = BeautifulSoup(html, "html.parser")
             # Remove scripts, styles
@@ -63,10 +65,12 @@ class DocumentParser:
                 tag.decompose()
             text = soup.get_text(separator="\n")
             return self.chunk_text(text)
-        except ImportError:
-            raise RuntimeError("beautifulsoup4 not installed. Run: pip install beautifulsoup4")
+        except ImportError as exc:
+            raise RuntimeError(
+                "beautifulsoup4 not installed. Run: pip install beautifulsoup4"
+            ) from exc
 
-    def chunk_text(self, text: str) -> List[Chunk]:
+    def chunk_text(self, text: str) -> list[Chunk]:
         """Split text into chunks of TARGET_TOKENS with OVERLAP_TOKENS overlap."""
         # Normalise whitespace
         text = re.sub(r"\n{3,}", "\n\n", text).strip()
@@ -75,7 +79,7 @@ class DocumentParser:
 
         # Split on paragraph boundaries first
         paragraphs = re.split(r"\n\n+", text)
-        chunks: List[Chunk] = []
+        chunks: list[Chunk] = []
         current = ""
         current_start = 0
         offset = 0
@@ -91,7 +95,13 @@ class DocumentParser:
 
             if combined_tokens > MAX_TOKENS and current:
                 # Flush current chunk
-                chunks.append(Chunk(content=current.strip(), char_start=current_start, char_end=current_start + len(current)))
+                chunks.append(
+                    Chunk(
+                        content=current.strip(),
+                        char_start=current_start,
+                        char_end=current_start + len(current),
+                    )
+                )
                 # Start new chunk with overlap
                 overlap_text = self._extract_tail(current, OVERLAP_TOKENS)
                 current = overlap_text + "\n\n" + para if overlap_text else para
@@ -105,7 +115,13 @@ class DocumentParser:
         if current.strip():
             # Check if last chunk is long enough
             if len(current.strip()) // AVG_CHARS_PER_TOKEN >= MIN_TOKENS:
-                chunks.append(Chunk(content=current.strip(), char_start=current_start, char_end=current_start + len(current)))
+                chunks.append(
+                    Chunk(
+                        content=current.strip(),
+                        char_start=current_start,
+                        char_end=current_start + len(current),
+                    )
+                )
             elif chunks:
                 # Merge into previous chunk
                 chunks[-1] = Chunk(

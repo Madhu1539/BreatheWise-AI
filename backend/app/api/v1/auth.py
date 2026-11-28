@@ -2,10 +2,12 @@
 Auth endpoints — spec Section 49.1.
 POST /auth/register, /login, /logout, /refresh, GET /me
 """
+
 from uuid import UUID
 
 import structlog
 from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config.settings import get_settings
@@ -41,9 +43,12 @@ settings = get_settings()
 
 def _token_resp(user, access_token, refresh_token):
     return TokenResponse(
-        access_token=access_token, refresh_token=refresh_token, token_type="bearer",
+        access_token=access_token,
+        refresh_token=refresh_token,
+        token_type="bearer",
         expires_in=settings.access_token_expire_minutes * 60,
-        user=UserResponse.model_validate(user))
+        user=UserResponse.model_validate(user),
+    )
 
 
 @router.post("/register", status_code=201, response_model=TokenResponse)
@@ -109,9 +114,6 @@ async def refresh(request: Request, body: RefreshRequest, db: AsyncSession = Dep
     return _token_resp(user, at, rt)
 
 
-from pydantic import BaseModel, Field
-
-
 class UserUpdateRequest(BaseModel):
     name: str | None = Field(default=None, min_length=2, max_length=255)
     preferred_language: str | None = Field(default=None, pattern="^(en|hi)$")
@@ -154,4 +156,3 @@ async def google_start():
 @router.get("/oauth/google/callback")
 async def google_callback(code: str):
     raise HTTPException(501, "Coming soon.")
-

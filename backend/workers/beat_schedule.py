@@ -1,6 +1,9 @@
 """Celery Beat schedule. Spec Section 60."""
+
 from celery.schedules import crontab
+
 from workers.celery_app import celery_app
+
 celery_app.conf.beat_schedule = {
     "openaq-15min": {"task": "data_ingestion.fetch_openaq", "schedule": crontab(minute="*/15")},
     "weather-1hr": {"task": "data_ingestion.fetch_weather", "schedule": crontab(minute=0)},

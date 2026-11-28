@@ -1,4 +1,5 @@
 """Emission savings model. Spec Section 16.5."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -86,8 +87,12 @@ def compute_emission_savings(
             **kwargs,
         )
 
-    ef_c = get_param(p, MODE_KEYS.get(mode_current or "", "walk_cycle_emission_factor_pm25"), "g_per_km")
-    ef_n = get_param(p, MODE_KEYS.get(mode_new or "", "walk_cycle_emission_factor_pm25"), "g_per_km")
+    ef_c = get_param(
+        p, MODE_KEYS.get(mode_current or "", "walk_cycle_emission_factor_pm25"), "g_per_km"
+    )
+    ef_n = get_param(
+        p, MODE_KEYS.get(mode_new or "", "walk_cycle_emission_factor_pm25"), "g_per_km"
+    )
     dist = (distance_km or 0.0) * 2
     cg = ef_c * dist
     ng = ef_n * dist

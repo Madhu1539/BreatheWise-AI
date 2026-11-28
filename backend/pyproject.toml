@@ -1,0 +1,16 @@
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B", "C90", "RUF"]
+ignore = [
+    "B008",   # FastAPI Depends()/Query()/Body() in endpoint defaults
+    "E501",   # Line length handled cleanly by ruff format
+    "UP037",  # Preserve quoted string forward refs required by SQLAlchemy TYPE_CHECKING mappers
+    "RUF001", # Intentional Unicode punctuation in Indian AQI/Hindi guidance strings
+    "RUF003", # Intentional Unicode symbols in comments
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]

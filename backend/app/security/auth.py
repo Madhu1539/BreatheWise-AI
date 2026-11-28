@@ -1,4 +1,5 @@
 """JWT RS256/HS256 auth + Argon2id password hashing + JTI revocation. Spec Section 46."""
+
 from __future__ import annotations
 
 import base64
@@ -6,7 +7,7 @@ import hashlib
 import logging
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
 import redis.asyncio as aioredis
@@ -58,7 +59,7 @@ def _pub() -> str:
 
 
 def create_access_token(user_id: UUID) -> tuple[str, datetime]:
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     exp = now + timedelta(minutes=settings.access_token_expire_minutes)
     jti = str(uuid.uuid4())
     token = jwt.encode(
@@ -71,7 +72,7 @@ def create_access_token(user_id: UUID) -> tuple[str, datetime]:
 
 def create_refresh_token(user_id: UUID) -> tuple[str, datetime]:
     raw = secrets.token_urlsafe(64)
-    exp = datetime.now(timezone.utc) + timedelta(days=settings.refresh_token_expire_days)
+    exp = datetime.now(UTC) + timedelta(days=settings.refresh_token_expire_days)
     return raw, exp
 
 
@@ -79,8 +80,29 @@ def _hash_rt(raw: str) -> str:
     return hashlib.sha256(raw.encode()).hexdigest()
 
 
+_MAX_MEM_TOKENS = 2000
 _mem_refresh_tokens: dict[str, tuple[str, datetime]] = {}
 _mem_revoked_jtis: dict[str, float] = {}
+
+
+def _prune_mem_refresh_tokens(now: datetime | None = None) -> None:
+    """Remove expired entries and enforce bounded capacity on the in-memory refresh store."""
+    current = now or datetime.now(UTC)
+    for k, (_uid, exp_dt) in list(_mem_refresh_tokens.items()):
+        if exp_dt <= current:
+            _mem_refresh_tokens.pop(k, None)
+    while len(_mem_refresh_tokens) >= _MAX_MEM_TOKENS:
+        _mem_refresh_tokens.pop(next(iter(_mem_refresh_tokens)), None)
+
+
+def _prune_mem_revoked_jtis(now_ts: float | None = None) -> None:
+    """Remove expired entries and enforce bounded capacity on the in-memory JTI revocation list."""
+    current_ts = now_ts if now_ts is not None else datetime.now(UTC).timestamp()
+    for k, exp_ts in list(_mem_revoked_jtis.items()):
+        if exp_ts < current_ts:
+            _mem_revoked_jtis.pop(k, None)
+    while len(_mem_revoked_jtis) >= _MAX_MEM_TOKENS:
+        _mem_revoked_jtis.pop(next(iter(_mem_revoked_jtis)), None)
 
 
 async def _redis():
@@ -91,10 +113,12 @@ async def store_refresh_token(user_id: UUID, raw: str, exp: datetime):
     hashed = _hash_rt(raw)
     try:
         r = await _redis()
-        ttl = max(1, int((exp - datetime.now(timezone.utc)).total_seconds()))
+        ttl = max(1, int((exp - datetime.now(UTC)).total_seconds()))
         await r.set(f"refresh:{hashed}", str(user_id), ex=ttl)
         await r.aclose()
-    except Exception:
+    except Exception as exc:
+        logger.debug("Redis unavailable storing refresh token, using bounded memory store: %s", exc)
+        _prune_mem_refresh_tokens()
         _mem_refresh_tokens[hashed] = (str(user_id), exp)
 
 
@@ -109,10 +133,12 @@ async def validate_and_consume_refresh_token(raw: str) -> UUID | None:
         if uid:
             return UUID(uid)
     except Exception as exc:
-        logger.debug("Redis unavailable during refresh token validation, using memory store: %s", exc)
+        logger.debug(
+            "Redis unavailable during refresh token validation, using memory store: %s", exc
+        )
     if hashed in _mem_refresh_tokens:
         uid_str, exp = _mem_refresh_tokens.pop(hashed)
-        if exp > datetime.now(timezone.utc):
+        if exp > datetime.now(UTC):
             return UUID(uid_str)
     return None
 
@@ -138,23 +164,21 @@ async def revoke_access_token(token: str):
     exp_ts = float(payload.get("exp") or 0)
     if not jti:
         return
-    ttl = max(1, int(exp_ts - datetime.now(timezone.utc).timestamp()))
+    ttl = max(1, int(exp_ts - datetime.now(UTC).timestamp()))
     try:
         r = await _redis()
         await r.set(f"revoked_jti:{jti}", "1", ex=ttl)
         await r.aclose()
-    except Exception:
+    except Exception as exc:
+        logger.debug("Redis unavailable revoking JTI, using bounded memory store: %s", exc)
+        _prune_mem_revoked_jtis()
         _mem_revoked_jtis[jti] = exp_ts
 
 
 async def _is_jti_revoked(jti: str | None) -> bool:
     if not jti:
         return False
-    now_ts = datetime.now(timezone.utc).timestamp()
-    # Prune expired in-memory entries opportunistically
-    for k, exp_ts in list(_mem_revoked_jtis.items()):
-        if exp_ts < now_ts:
-            _mem_revoked_jtis.pop(k, None)
+    _prune_mem_revoked_jtis()
     if jti in _mem_revoked_jtis:
         return True
     try:
@@ -175,8 +199,27 @@ def verify_access_token(token: str):
                 detail="Invalid token type",
                 headers={"WWW-Authenticate": "Bearer"},
             )
+        sub = payload.get("sub")
+        if not isinstance(sub, str):
+            raise HTTPException(
+                status_code=401,
+                detail="Could not validate credentials",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        try:
+            UUID(sub)
+        except ValueError as exc:
+            raise HTTPException(
+                status_code=401,
+                detail="Could not validate credentials",
+                headers={"WWW-Authenticate": "Bearer"},
+            ) from exc
         jti = payload.get("jti")
-        if jti and jti in _mem_revoked_jtis and _mem_revoked_jtis[jti] >= datetime.now(timezone.utc).timestamp():
+        if (
+            jti
+            and jti in _mem_revoked_jtis
+            and _mem_revoked_jtis[jti] >= datetime.now(UTC).timestamp()
+        ):
             raise HTTPException(
                 status_code=401,
                 detail="Token has been revoked",

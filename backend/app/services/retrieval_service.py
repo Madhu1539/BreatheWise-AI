@@ -1,11 +1,11 @@
 """Hybrid retrieval service: BM25 keyword + pgvector cosine similarity + metadata filter."""
+
 from __future__ import annotations
 
 import math
 import re
 from collections import Counter
 from datetime import date, timedelta
-from typing import List, Optional
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,11 +29,11 @@ class RetrievalService:
         self,
         query: str,
         db: AsyncSession,
-        query_embedding: List[float],
+        query_embedding: list[float],
         language: str = "en",
-        topic_filter: Optional[str] = None,
+        topic_filter: str | None = None,
         min_freshness_days: int = 3650,
-    ) -> List[dict]:
+    ) -> list[dict]:
         """Return top-5 guidance chunks most relevant to query."""
         vector_results = await self._vector_search(
             db, query_embedding, language, topic_filter, min_freshness_days
@@ -45,7 +45,9 @@ class RetrievalService:
         corpus = [r["content"] for r in vector_results]
         bm25_scores = self._bm25(query_tokens, corpus)
 
-        max_v = max((float(r["cosine_similarity"] or 0) for r in vector_results), default=1.0) or 1.0
+        max_v = (
+            max((float(r["cosine_similarity"] or 0) for r in vector_results), default=1.0) or 1.0
+        )
         max_b = max(bm25_scores) if bm25_scores else 1.0
         scored = []
         for i, row in enumerate(vector_results):
@@ -60,9 +62,9 @@ class RetrievalService:
     async def _vector_search(
         self,
         db: AsyncSession,
-        embedding: List[float],
+        embedding: list[float],
         language: str,
-        topic_filter: Optional[str],
+        topic_filter: str | None,
         min_freshness_days: int,
     ) -> list:
         vec_literal = "[" + ",".join(str(v) for v in embedding) + "]"
@@ -105,16 +107,16 @@ class RetrievalService:
         return result.mappings().all()
 
     @staticmethod
-    def _tokenize(text_: str) -> List[str]:
+    def _tokenize(text_: str) -> list[str]:
         return re.findall(r"\b[a-zA-Z]{2,}\b", text_.lower())
 
     @staticmethod
     def _bm25(
-        query_tokens: List[str],
-        corpus: List[str],
+        query_tokens: list[str],
+        corpus: list[str],
         k1: float = 1.5,
         b: float = 0.75,
-    ) -> List[float]:
+    ) -> list[float]:
         """Okapi BM25 scoring."""
         tokenised_corpus = [re.findall(r"\b[a-zA-Z]{2,}\b", doc.lower()) for doc in corpus]
         n = len(tokenised_corpus)

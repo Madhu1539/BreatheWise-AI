@@ -1,7 +1,6 @@
 """Indoor air quality recommendations endpoint."""
-from __future__ import annotations
 
-from typing import Optional
+from __future__ import annotations
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
@@ -19,8 +18,8 @@ router = APIRouter(prefix="/indoor", tags=["Indoor Air Quality"])
 
 @router.get("/recommendations")
 async def get_indoor_recommendations(
-    lat: Optional[float] = Query(default=None),
-    lon: Optional[float] = Query(default=None),
+    lat: float | None = Query(default=None),
+    lon: float | None = Query(default=None),
     room_volume_m3: float = Query(default=50.0, ge=5, le=5000),
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -83,13 +82,15 @@ async def get_indoor_recommendations(
 
     return {
         "indoor_pm25": analysis.indoor_pm25,
-        "indoor_pm25_est": analysis.indoor_pm25,   # alias for frontend compatibility
+        "indoor_pm25_est": analysis.indoor_pm25,  # alias for frontend compatibility
         "outdoor_pm25": analysis.outdoor_pm25,
         "infiltration_factor": analysis.infiltration_factor,
         "purifier_recommendation": (
             {
                 "cadr_required_cfm": analysis.purifier_recommendation.cadr_required_cfm,
-                "min_cadr_m3h": round(analysis.purifier_recommendation.cadr_required_cfm * 1.699, 1),  # CFM→m³/h
+                "min_cadr_m3h": round(
+                    analysis.purifier_recommendation.cadr_required_cfm * 1.699, 1
+                ),  # CFM→m³/h
                 "ach_target": 4,
                 "room_volume_m3": room_volume_m3,
                 "note": analysis.purifier_recommendation.note,
@@ -98,8 +99,11 @@ async def get_indoor_recommendations(
             else None
         ),
         "recommendations": [
-            rec if isinstance(rec, str) else f"{rec.title}: {rec.description}"
-            if hasattr(rec, "title") else str(rec)
+            rec
+            if isinstance(rec, str)
+            else f"{rec.title}: {rec.description}"
+            if hasattr(rec, "title")
+            else str(rec)
             for rec in (analysis.recommendations or [])
         ],
     }

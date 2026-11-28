@@ -2,15 +2,17 @@
 Retrieves and caches 72-hour forecast data from Open-Meteo Air Quality API
 and computes trend analysis (improving, deteriorating, steady).
 """
+
 import logging
-from typing import Any, Dict, Optional
+from typing import Any
 
 import httpx
 
 logger = logging.getLogger(__name__)
 
+
 class ForecastService:
-    def __init__(self, http_client: Optional[httpx.AsyncClient] = None):
+    def __init__(self, http_client: httpx.AsyncClient | None = None):
         self._owns_client = http_client is None
         self._client = http_client or httpx.AsyncClient(timeout=10.0)
 
@@ -18,7 +20,7 @@ class ForecastService:
         if self._owns_client and not self._client.is_closed:
             await self._client.aclose()
 
-    async def get_forecast(self, lat: float, lon: float, hours: int = 24) -> Dict[str, Any]:
+    async def get_forecast(self, lat: float, lon: float, hours: int = 24) -> dict[str, Any]:
         """Fetch hourly air quality forecast for a location."""
         url = "https://air-quality-api.open-meteo.com/v1/air-quality"
         params = {
@@ -39,16 +41,22 @@ class ForecastService:
 
             items = []
             for i in range(len(times)):
-                items.append({
-                    "timestamp": times[i],
-                    "pm25": pm25[i] if i < len(pm25) else None,
-                    "pm10": pm10[i] if i < len(pm10) else None,
-                })
+                items.append(
+                    {
+                        "timestamp": times[i],
+                        "pm25": pm25[i] if i < len(pm25) else None,
+                        "pm10": pm10[i] if i < len(pm10) else None,
+                    }
+                )
 
             trend = "steady"
             if len(pm25) >= 6:
-                first_avg = sum(p for p in pm25[:3] if p is not None) / max(1, len([p for p in pm25[:3] if p is not None]))
-                later_avg = sum(p for p in pm25[3:6] if p is not None) / max(1, len([p for p in pm25[3:6] if p is not None]))
+                first_avg = sum(p for p in pm25[:3] if p is not None) / max(
+                    1, len([p for p in pm25[:3] if p is not None])
+                )
+                later_avg = sum(p for p in pm25[3:6] if p is not None) / max(
+                    1, len([p for p in pm25[3:6] if p is not None])
+                )
                 diff = later_avg - first_avg
                 if diff > 15:
                     trend = "deteriorating"
@@ -74,11 +82,11 @@ class ForecastService:
             }
 
 
-_forecast_service: Optional[ForecastService] = None
+_forecast_service: ForecastService | None = None
+
 
 def get_forecast_service() -> ForecastService:
     global _forecast_service
     if _forecast_service is None:
         _forecast_service = ForecastService()
     return _forecast_service
-

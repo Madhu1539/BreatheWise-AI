@@ -1,4 +1,5 @@
 """Models package — imports all ORM models so Alembic can discover them."""
+
 from app.models.air import AirForecast, AirReading, DataSource, Station, WeatherReading
 from app.models.guidance import GuidanceChunk, GuidanceDocument
 from app.models.household import (
@@ -24,12 +25,28 @@ from app.models.plan import (
 from app.models.user import User
 
 __all__ = [
+    "ActionCatalog",
+    "AirForecast",
+    "AirReading",
+    "AlertSubscription",
+    "CommunityAction",
+    "CommunityGroup",
+    "CommunityGroupMember",
+    "Conversation",
+    "DataSource",
+    "GuidanceChunk",
+    "GuidanceDocument",
+    "HomeDevice",
+    "Household",
+    "HouseholdMember",
+    "ImpactLog",
+    "ImpactParameter",
+    "Message",
+    "MobilityProfile",
+    "Plan",
+    "PlanItem",
+    "SavedPlace",
+    "Station",
     "User",
-    "Household", "HouseholdMember", "SavedPlace", "HomeDevice", "MobilityProfile",
-    "DataSource", "Station", "AirReading", "AirForecast", "WeatherReading",
-    "GuidanceDocument", "GuidanceChunk",
-    "ImpactParameter", "ActionCatalog", "Plan", "PlanItem", "ImpactLog",
-    "AlertSubscription", "Conversation", "Message",
-    "CommunityGroup", "CommunityGroupMember", "CommunityAction",
+    "WeatherReading",
 ]
-

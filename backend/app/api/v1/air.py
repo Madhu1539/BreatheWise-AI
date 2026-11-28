@@ -5,14 +5,16 @@ GET /air/current?lat=&lon=    — latest AQI near coordinates
 GET /air/stage?naqi=          — stage metadata and health advice
 GET /air/stations/nearby      — list monitoring stations nearby
 """
-from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from datetime import UTC
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import get_db
 from app.repositories.air_repository import AirRepository
 from app.security.auth import get_current_user
+from app.security.rate_limiter import RATE_LIMITS, limiter
 
 router = APIRouter(prefix="/air", tags=["Air Quality"])
 
@@ -95,18 +97,26 @@ AQI_STAGES = {
 
 
 def _naqi_to_stage(naqi: int) -> int:
-    if naqi <= 50:   return 1
-    if naqi <= 100:  return 2
-    if naqi <= 200:  return 3
-    if naqi <= 300:  return 4
-    if naqi <= 400:  return 5
+    if naqi <= 50:
+        return 1
+    if naqi <= 100:
+        return 2
+    if naqi <= 200:
+        return 3
+    if naqi <= 300:
+        return 4
+    if naqi <= 400:
+        return 5
     return 6
 
 
 # ─────────────────────────── Endpoints ───────────────────────────
 
+
 @router.get("/current")
+@limiter.limit(RATE_LIMITS["air_current"])
 async def get_current_aqi(
+    request: Request,
     lat: float = Query(..., ge=-90, le=90),
     lon: float = Query(..., ge=-180, le=180),
     current_user=Depends(get_current_user),
@@ -129,12 +139,13 @@ async def get_current_aqi(
     naqi = int(reading.get("naqi") or 0)
     stage = _naqi_to_stage(naqi)
 
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
+
     measured_at = reading.get("observed_at")  # actual DB column name
     is_stale = False
     if measured_at:
-        age = datetime.now(timezone.utc) - (
-            measured_at if measured_at.tzinfo else measured_at.replace(tzinfo=timezone.utc)
+        age = datetime.now(UTC) - (
+            measured_at if measured_at.tzinfo else measured_at.replace(tzinfo=UTC)
         )
         is_stale = age > timedelta(hours=4)
 

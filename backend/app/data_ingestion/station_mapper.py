@@ -1,4 +1,5 @@
 """Station mapper — PostGIS ST_DWithin. Spec Section 25.4."""
+
 from __future__ import annotations
 
 import structlog
@@ -34,7 +35,9 @@ async def find_nearest_station(db: AsyncSession, lat: float, lon: float, radius_
     return None
 
 
-async def get_stations_in_radius(db: AsyncSession, lat: float, lon: float, radius_km: int = 25, limit: int = 10) -> list:
+async def get_stations_in_radius(
+    db: AsyncSession, lat: float, lon: float, radius_km: int = 25, limit: int = 10
+) -> list:
     """Return list of active station rows within radius_km."""
     r = await db.execute(
         text("""
@@ -52,4 +55,3 @@ async def get_stations_in_radius(db: AsyncSession, lat: float, lon: float, radiu
         {"lat": lat, "lon": lon, "radius_m": radius_km * 1000, "limit": limit},
     )
     return list(r.mappings().all())
-

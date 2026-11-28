@@ -1,10 +1,9 @@
 """Impact Engine endpoints. Spec Section 49.7."""
-from __future__ import annotations
 
 from uuid import UUID
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db.base import get_db
@@ -13,17 +12,24 @@ from app.impact_engine.parameters import load_parameters
 from app.repositories.air_repository import AirRepository
 from app.schemas.impact import ImpactCompareRequest, ImpactCompareResponse
 from app.security.auth import get_current_user_id
+from app.security.rate_limiter import RATE_LIMITS, limiter
 
 router = APIRouter()
 logger = structlog.get_logger(__name__)
 
+
 @router.post("/compare", response_model=ImpactCompareResponse)
-async def compare_impact(body: ImpactCompareRequest,
-    uid: UUID = Depends(get_current_user_id), db: AsyncSession = Depends(get_db)):
+@limiter.limit(RATE_LIMITS["impact_compare"])
+async def compare_impact(
+    request: Request,
+    body: ImpactCompareRequest,
+    uid: UUID = Depends(get_current_user_id),
+    db: AsyncSession = Depends(get_db),
+):
     try:
         params = await load_parameters(db)
     except ValueError as e:
-        raise HTTPException(503, str(e))
+        raise HTTPException(503, str(e)) from e
 
     outdoor_pm25 = 60.0
     reading_res = await AirRepository(db).get_latest_reading_for_location(body.lat, body.lon)
@@ -47,7 +53,7 @@ async def compare_impact(body: ImpactCompareRequest,
             params=params,
         )
     except KeyError as e:
-        raise HTTPException(500, f"Impact parameter missing: {e}. Run seed.")
+        raise HTTPException(500, f"Impact parameter missing: {e}. Run seed.") from e
 
     return ImpactCompareResponse(
         calculation_type=impact.calculation_type,
@@ -60,4 +66,3 @@ async def compare_impact(body: ImpactCompareRequest,
         parameter_version=impact.parameter_version,
         engine_version=impact.engine_version,
     )
-

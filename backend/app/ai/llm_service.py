@@ -3,10 +3,11 @@
 The ONLY way any service may call an LLM is through this module.
 Direct SDK calls (openai.*, google.generativeai.*) are PROHIBITED outside providers/.
 """
+
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from functools import lru_cache
-from typing import AsyncIterator, List
 
 from app.ai.providers.base import LLMMessage, LLMProvider, LLMResponse
 from app.config.settings import get_settings
@@ -17,9 +18,11 @@ def _get_provider() -> LLMProvider:
     p = get_settings().ai_provider
     if p == "openai":
         from app.ai.providers.openai_provider import OpenAIProvider
+
         return OpenAIProvider()
     elif p == "gemini":
         from app.ai.providers.gemini_provider import GeminiProvider
+
         return GeminiProvider()
     raise ValueError(f"Unsupported AI provider: {p!r}")
 
@@ -62,7 +65,7 @@ class LLMService:
         async for token in self._provider.stream(messages, temperature, max_tokens):
             yield token
 
-    async def embed(self, text: str) -> List[float]:
+    async def embed(self, text: str) -> list[float]:
         return await self._provider.embed(text)
 
     @property

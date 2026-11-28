@@ -1,9 +1,10 @@
 """Planner service — daily action plans using real PostgreSQL schema."""
+
 from __future__ import annotations
 
 import json
 import uuid
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, date, datetime, timedelta
 from uuid import UUID
 
 import structlog
@@ -64,17 +65,23 @@ async def generate_daily_plan(
     )
     members_rows = members_r.mappings().all()
     max_mult = max(
-        (SENSITIVITY.get(c, 1.0) for row in members_rows for c in (row.get("sensitive_conditions") or [])),
+        (
+            SENSITIVITY.get(c, 1.0)
+            for row in members_rows
+            for c in (row.get("sensitive_conditions") or [])
+        ),
         default=1.0,
     )
 
     ranked = sorted(
         applicable,
         key=lambda a: (
-            EFFORT_SCORE.get(a["effort"] or "medium", 2)
-            + COST_SCORE.get(a["cost_tier"] or "medium", 2)
-        )
-        * max_mult,
+            (
+                EFFORT_SCORE.get(a["effort"] or "medium", 2)
+                + COST_SCORE.get(a["cost_tier"] or "medium", 2)
+            )
+            * max_mult
+        ),
         reverse=True,
     )
 
@@ -91,7 +98,7 @@ async def generate_daily_plan(
     )
 
     plan_id = uuid.uuid4()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     expires_at = now + timedelta(hours=24)
 
     await db.execute(

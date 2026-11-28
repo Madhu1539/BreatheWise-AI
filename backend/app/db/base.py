@@ -2,6 +2,7 @@
 Database engine, session factory, and base model.
 Uses SQLAlchemy 2.0 async API with asyncpg driver.
 """
+
 from __future__ import annotations
 
 from sqlalchemy.ext.asyncio import (
@@ -73,4 +74,3 @@ async def get_db() -> AsyncSession:
             raise
         finally:
             await session.close()
-

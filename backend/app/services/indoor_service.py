@@ -1,8 +1,8 @@
 """Indoor air quality service — computes indoor PM2.5 and purifier recommendations."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import List, Optional
 
 from app.impact_engine.indoor_model import (
     IndoorModel,
@@ -30,8 +30,8 @@ class IndoorAnalysis:
     indoor_pm25: float
     outdoor_pm25: float
     infiltration_factor: float
-    purifier_recommendation: Optional[PurifierRecommendation]
-    recommendations: List[IndoorRecommendation]
+    purifier_recommendation: PurifierRecommendation | None
+    recommendations: list[IndoorRecommendation]
 
 
 STAGE_THRESHOLDS = {1: 15.0, 2: 30.0, 3: 60.0, 4: 90.0, 5: 120.0, 6: 999.0}
@@ -54,7 +54,7 @@ class IndoorService:
         purifier_cadr_cfm: float = 0.0,
         room_volume_m3: float = 50.0,
         air_changes_per_hour: float = 0.5,
-        params: Optional[dict] = None,
+        params: dict | None = None,
     ) -> IndoorAnalysis:
         if params:
             vent_map = {"sealed": "ac", "mechanical": "ac", "mixed": "mixed", "natural": "natural"}
@@ -112,7 +112,7 @@ class IndoorService:
         indoor_pm25: float,
         outdoor_pm25: float,
         room_volume_m3: float,
-    ) -> Optional[PurifierRecommendation]:
+    ) -> PurifierRecommendation | None:
         if indoor_pm25 < 15.0:
             return None
         cadr_cfm = room_volume_m3 * 35.3147 * 5 / 60
@@ -134,37 +134,47 @@ class IndoorService:
         has_purifier: bool,
         ventilation: str,
         home_type: str,
-    ) -> List[IndoorRecommendation]:
-        recs: List[IndoorRecommendation] = []
+    ) -> list[IndoorRecommendation]:
+        recs: list[IndoorRecommendation] = []
         if indoor_pm25 > 60:
-            recs.append(IndoorRecommendation(
-                title="Keep Windows Closed",
-                description="Outdoor AQI is high. Keep windows and doors sealed to prevent infiltration.",
-                priority=1,
-            ))
+            recs.append(
+                IndoorRecommendation(
+                    title="Keep Windows Closed",
+                    description="Outdoor AQI is high. Keep windows and doors sealed to prevent infiltration.",
+                    priority=1,
+                )
+            )
         if not has_purifier and indoor_pm25 > 35:
-            recs.append(IndoorRecommendation(
-                title="Use an Air Purifier",
-                description="Install a HEPA air purifier to reduce indoor PM2.5 by up to 90%.",
-                priority=1,
-            ))
+            recs.append(
+                IndoorRecommendation(
+                    title="Use an Air Purifier",
+                    description="Install a HEPA air purifier to reduce indoor PM2.5 by up to 90%.",
+                    priority=1,
+                )
+            )
         if naqi > 200:
-            recs.append(IndoorRecommendation(
-                title="Avoid Cooking with Solid Fuels",
-                description="Biomass or coal cooking adds PM2.5 indoors. Use LPG or electric stove.",
-                priority=2,
-            ))
+            recs.append(
+                IndoorRecommendation(
+                    title="Avoid Cooking with Solid Fuels",
+                    description="Biomass or coal cooking adds PM2.5 indoors. Use LPG or electric stove.",
+                    priority=2,
+                )
+            )
         if ventilation == "natural" and naqi > 150:
-            recs.append(IndoorRecommendation(
-                title="Seal Air Gaps",
-                description="Use door draft stoppers and window seals to reduce outdoor air infiltration.",
-                priority=2,
-            ))
-        recs.append(IndoorRecommendation(
-            title="Avoid Indoor Smoking",
-            description="Tobacco smoke elevates indoor PM2.5 to 200–600 µg/m³.",
-            priority=3,
-        ))
+            recs.append(
+                IndoorRecommendation(
+                    title="Seal Air Gaps",
+                    description="Use door draft stoppers and window seals to reduce outdoor air infiltration.",
+                    priority=2,
+                )
+            )
+        recs.append(
+            IndoorRecommendation(
+                title="Avoid Indoor Smoking",
+                description="Tobacco smoke elevates indoor PM2.5 to 200–600 µg/m³.",
+                priority=3,
+            )
+        )
         return recs
 
 

@@ -1,4 +1,5 @@
 """Gemini provider. Spec Section 34.2."""
+
 from __future__ import annotations
 
 import google.generativeai as genai
@@ -19,7 +20,9 @@ class GeminiProvider(LLMProvider):
         self._has_key = bool(key and key.strip())
         if self._has_key:
             genai.configure(api_key=key)
-        self._mn = settings.ai_model if "gemini" in (settings.ai_model or "") else "gemini-3-flash-preview"
+        self._mn = (
+            settings.ai_model if "gemini" in (settings.ai_model or "") else "gemini-3-flash-preview"
+        )
 
     def _ensure_configured(self) -> None:
         if not self._has_key:

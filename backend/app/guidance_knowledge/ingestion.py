@@ -1,4 +1,5 @@
 """Guidance knowledge ingestion pipeline — aligned with guidance_documents & guidance_chunks schema."""
+
 from __future__ import annotations
 
 import hashlib
@@ -7,7 +8,6 @@ import uuid
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
-from typing import List, Optional
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -24,7 +24,7 @@ class IngestionResult:
     chunks_created: int
     chunks_updated: int
     chunks_skipped: int
-    errors: List[str]
+    errors: list[str]
 
 
 class GuidanceIngestionPipeline:
@@ -39,15 +39,21 @@ class GuidanceIngestionPipeline:
         content: str,
         topic: str = "guideline",
         language: str = "en",
-        source_url: Optional[str] = None,
-        doc_title: Optional[str] = None,
+        source_url: str | None = None,
+        doc_title: str | None = None,
         source_name: str = "CPCB / WHO",
-        tags: Optional[List[str]] = None,
+        tags: list[str] | None = None,
     ) -> IngestionResult:
         """Upsert guidance_documents row and insert embedded chunks into guidance_chunks."""
         title = doc_title or "Air Quality Guidance"
         content_hash = hashlib.sha256(f"{title}:{content}".encode()).hexdigest()
-        result = IngestionResult(source_path=f"inline:{title}", chunks_created=0, chunks_updated=0, chunks_skipped=0, errors=[])
+        result = IngestionResult(
+            source_path=f"inline:{title}",
+            chunks_created=0,
+            chunks_updated=0,
+            chunks_skipped=0,
+            errors=[],
+        )
 
         existing = await db.execute(
             text("SELECT id FROM guidance_documents WHERE content_hash = :h LIMIT 1"),
@@ -58,7 +64,11 @@ class GuidanceIngestionPipeline:
             return result
 
         doc_id = str(uuid.uuid4())
-        doc_type = topic if topic in ("guideline", "myth_bust", "advisory", "research_summary") else "guideline"
+        doc_type = (
+            topic
+            if topic in ("guideline", "myth_bust", "advisory", "research_summary")
+            else "guideline"
+        )
         await db.execute(
             text(
                 """
@@ -125,8 +135,8 @@ class GuidanceIngestionPipeline:
         file_path: str | Path,
         topic: str = "guideline",
         language: str = "en",
-        source_url: Optional[str] = None,
-        doc_title: Optional[str] = None,
+        source_url: str | None = None,
+        doc_title: str | None = None,
     ) -> IngestionResult:
         path = Path(file_path)
         return await self.ingest_text(

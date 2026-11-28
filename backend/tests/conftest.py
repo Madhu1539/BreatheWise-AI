@@ -1,4 +1,5 @@
 """Global pytest configuration and fixtures for BreatheWise AI backend."""
+
 from __future__ import annotations
 
 import sys
@@ -10,12 +11,13 @@ backend_dir = str(Path(__file__).resolve().parent.parent)
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-import pytest
+import pytest  # noqa: E402
 
-from app.security.rate_limiter import limiter
+from app.security.rate_limiter import limiter  # noqa: E402
 
 # Disable slowapi rate limiter across test sessions to prevent 429 errors
 limiter.enabled = False
+
 
 @pytest.fixture(autouse=True, scope="session")
 def disable_rate_limits():

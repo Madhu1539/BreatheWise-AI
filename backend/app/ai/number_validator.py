@@ -2,8 +2,9 @@
 Detects ungrounded impact statistics and prevents LLM from fabricating
 exposure reduction percentages or avoided DALYs without Impact Engine grounding.
 """
+
 import re
-from typing import Any, Dict, List
+from typing import Any
 
 PERCENT_REDUCTION_REGEX = re.compile(
     r"(\b\d{1,3}(?:\.\d+)?\s*%\s*(?:reduction|decrease|drop|lower|less exposure))",
@@ -14,17 +15,18 @@ CADR_FABRICATION_REGEX = re.compile(
     re.IGNORECASE,
 )
 
+
 class NumberValidator:
     """Verifies numerical claims in LLM output against approved Impact Engine values."""
 
     @staticmethod
     def audit_claims(
         response_text: str,
-        allowed_percentages: List[float] | None = None,
-        allowed_cadr: List[float] | None = None,
-    ) -> Dict[str, Any]:
+        allowed_percentages: list[float] | None = None,
+        allowed_cadr: list[float] | None = None,
+    ) -> dict[str, Any]:
         """Flag potential ungrounded calculations in LLM response."""
-        flags: List[str] = []
+        flags: list[str] = []
         allowed_p_rounded = {round(p) for p in (allowed_percentages or [])}
 
         for match in PERCENT_REDUCTION_REGEX.finditer(response_text):
@@ -40,4 +42,3 @@ class NumberValidator:
             "has_ungrounded_numbers": len(flags) > 0,
             "flags": flags,
         }
-

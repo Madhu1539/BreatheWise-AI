@@ -1,8 +1,8 @@
 """Community groups and actions endpoints — aligned with real PostgreSQL schema."""
+
 from __future__ import annotations
 
 import uuid
-from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -18,15 +18,15 @@ router = APIRouter(prefix="/community", tags=["Community"])
 
 class GroupCreate(BaseModel):
     name: str = Field(..., min_length=3, max_length=100)
-    description: Optional[str] = Field(default=None, max_length=500)
-    city: Optional[str] = Field(default="Bhopal", max_length=100)
+    description: str | None = Field(default=None, max_length=500)
+    city: str | None = Field(default="Bhopal", max_length=100)
 
 
 class ActionCreate(BaseModel):
     title: str = Field(..., min_length=5, max_length=200)
-    description: Optional[str] = Field(default=None, max_length=1000)
+    description: str | None = Field(default=None, max_length=1000)
     action_type: str = Field(default="carpool", max_length=60)
-    group_id: Optional[str] = None
+    group_id: str | None = None
 
 
 @router.get("/groups")
@@ -72,7 +72,13 @@ async def create_group(
             RETURNING id, name, description, city, member_count, created_at
             """
         ),
-        {"id": gid, "uid": uid, "name": body.name, "city": body.city or "India", "desc": body.description},
+        {
+            "id": gid,
+            "uid": uid,
+            "name": body.name,
+            "city": body.city or "India",
+            "desc": body.description,
+        },
     )
     await db.execute(
         text(
@@ -107,7 +113,9 @@ async def join_group(
             {"gid": gid, "uid": uid},
         )
         await db.execute(
-            text("UPDATE community_groups SET member_count = GREATEST(0, member_count - 1) WHERE id = :gid"),
+            text(
+                "UPDATE community_groups SET member_count = GREATEST(0, member_count - 1) WHERE id = :gid"
+            ),
             {"gid": gid},
         )
     else:
@@ -161,7 +169,11 @@ async def create_action(
     uid = str(current_user.id)
     gid = body.group_id
     if not gid:
-        grp_r = await db.execute(text("SELECT id FROM community_groups WHERE is_active = true ORDER BY created_at ASC LIMIT 1"))
+        grp_r = await db.execute(
+            text(
+                "SELECT id FROM community_groups WHERE is_active = true ORDER BY created_at ASC LIMIT 1"
+            )
+        )
         grp = grp_r.first()
         if grp:
             gid = str(grp[0])

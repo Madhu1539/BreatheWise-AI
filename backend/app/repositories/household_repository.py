@@ -1,4 +1,5 @@
 """Household repository — raw SQL aligned with live PostgreSQL schema."""
+
 from __future__ import annotations
 
 import uuid
@@ -60,7 +61,9 @@ class HouseholdRepository:
             )
             if "lat" in updates and "lon" in updates:
                 await self.db.execute(
-                    text("UPDATE households SET geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) WHERE id = :hid"),
+                    text(
+                        "UPDATE households SET geom = ST_SetSRID(ST_MakePoint(:lon, :lat), 4326) WHERE id = :hid"
+                    ),
                     {"lon": float(updates["lon"]), "lat": float(updates["lat"]), "hid": str(hid)},
                 )
         return await self.get_by_user_id(user_id)
@@ -105,7 +108,11 @@ class HouseholdRepository:
             conds = m.get("sensitive_conditions")
             if conds is None:
                 conds = ["asthma"] if m.get("has_respiratory_condition") else []
-            saved.append(await self.add_member(user_id, name=name, age_group=age_group, sensitive_conditions=conds))
+            saved.append(
+                await self.add_member(
+                    user_id, name=name, age_group=age_group, sensitive_conditions=conds
+                )
+            )
         return saved
 
     async def update_member(self, user_id: UUID, mid: UUID, **kw):
@@ -153,7 +160,13 @@ class HouseholdRepository:
                 RETURNING id, household_id, label, lat, lon, created_at
                 """
             ),
-            {"id": pid, "hid": str(hid), "label": kw["label"], "lat": float(kw["lat"]), "lon": float(kw["lon"])},
+            {
+                "id": pid,
+                "hid": str(hid),
+                "label": kw["label"],
+                "lat": float(kw["lat"]),
+                "lon": float(kw["lon"]),
+            },
         )
         return SimpleNamespace(**dict(r.mappings().first()))
 

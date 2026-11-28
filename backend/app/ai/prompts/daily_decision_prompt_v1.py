@@ -7,9 +7,8 @@ Spec §35 — Prompt Strategy:
   - AI must cite sources using [1], [2] notation ONLY when guidance chunks are provided
   - AI must NOT provide medical diagnoses
 """
-from __future__ import annotations
 
-from typing import List, Optional
+from __future__ import annotations
 
 SYSTEM_PROMPT_EN = """You are BreatheWise AI, a formal, science-backed urban air quality and household protection advisor for India.
 
@@ -48,9 +47,9 @@ SYSTEM_PROMPT_HI = """आप BreatheWise AI हैं — भारत के �
 def build_air_quality_qa_prompt(
     question: str,
     intent: str,
-    context_chunks: List[str],
+    context_chunks: list[str],
     language: str = "en",
-    aqi_context: Optional[str] = None,
+    aqi_context: str | None = None,
 ) -> list[dict]:
     """
     Build the message list for the LLM.
@@ -65,7 +64,9 @@ def build_air_quality_qa_prompt(
 
     if context_chunks:
         docs = "\n\n".join(f"[{i + 1}] {chunk}" for i, chunk in enumerate(context_chunks))
-        parts.append(f"## Verified Guidance References (cite inline as [1], [2] where used)\n{docs}")
+        parts.append(
+            f"## Verified Guidance References (cite inline as [1], [2] where used)\n{docs}"
+        )
 
     parts.append(f"## User Question (Intent: {intent})\n{question}")
     parts.append(

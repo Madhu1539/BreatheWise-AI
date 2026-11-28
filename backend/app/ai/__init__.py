@@ -3,9 +3,9 @@ from app.ai.intent_router import Intent, IntentRouter, get_intent_router
 from app.ai.number_validator import NumberValidator
 
 __all__ = [
-    "IntentRouter",
-    "Intent",
-    "get_intent_router",
     "CitationValidator",
+    "Intent",
+    "IntentRouter",
     "NumberValidator",
+    "get_intent_router",
 ]

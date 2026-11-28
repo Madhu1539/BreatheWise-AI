@@ -1,6 +1,5 @@
 from datetime import datetime
 from enum import IntEnum
-from typing import Dict, List, Optional
 
 from pydantic import BaseModel, Field
 
@@ -17,20 +16,20 @@ class AQIStageEnum(IntEnum):
 class PollutantReading(BaseModel):
     value: float
     unit: str = "ug/m3"
-    sub_index: Optional[int] = None
+    sub_index: int | None = None
 
 
 class AQICurrentResponse(BaseModel):
     naqi: int
     stage: int  # 1-6
     stage_label: str
-    dominant_pollutant: Optional[str] = None
-    pollutants: Dict[str, float] = {}
-    station_id: Optional[str] = None
-    station_name: Optional[str] = None
-    lat: Optional[float] = None
-    lon: Optional[float] = None
-    timestamp: Optional[datetime] = None
+    dominant_pollutant: str | None = None
+    pollutants: dict[str, float] = {}
+    station_id: str | None = None
+    station_name: str | None = None
+    lat: float | None = None
+    lon: float | None = None
+    timestamp: datetime | None = None
     quality_flag: int = 0  # 0=clean, 1=estimated, 2=stale, 3=failed
     is_stale: bool = False
 
@@ -50,12 +49,12 @@ class ForecastHour(BaseModel):
     hour: int  # 0-23
     naqi: int
     stage: int
-    dominant_pollutant: Optional[str] = None
+    dominant_pollutant: str | None = None
 
 
 class AQIForecastResponse(BaseModel):
     forecast_date: str  # ISO date
-    hourly: List[ForecastHour]
+    hourly: list[ForecastHour]
     generated_at: datetime
 
 
@@ -65,8 +64,8 @@ class NearbyStationResponse(BaseModel):
     lat: float
     lon: float
     distance_km: float
-    naqi: Optional[int] = None
-    last_updated: Optional[datetime] = None
+    naqi: int | None = None
+    last_updated: datetime | None = None
     source: str  # openaq, cpcb
 
 

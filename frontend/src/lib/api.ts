@@ -1,16 +1,10 @@
+import { getErrorMessage, parseApiErrorDetail, resolveApiBase, type ApiErrorPayload } from "./apiHelpers";
 import { useAuthStore } from "@/store/authStore";
 
-function resolveApiBase(): string {
-  const raw = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000/api/v1").trim().replace(/\/+$/, "");
-  return raw.endsWith("/api/v1") ? raw : `${raw}/api/v1`;
-}
-
-export const API_BASE = resolveApiBase();
+export const API_BASE = resolveApiBase(process.env.NEXT_PUBLIC_API_URL);
 const BASE = API_BASE;
 
-export function getErrorMessage(err: unknown, fallback: string): string {
-  return err instanceof Error && err.message ? err.message : fallback;
-}
+export { getErrorMessage };
 
 type PersistedAuthState = {
   state?: {
@@ -132,20 +126,8 @@ async function f<T>(path: string, opts?: RequestInit, _retry = true): Promise<T>
   }
 
   if (!res.ok) {
-    const e = (await res.json().catch(() => ({ detail: "Request failed" }))) as {
-      detail?: string | Array<{ msg?: string; message?: string }> | { message?: string };
-    };
-    let msg = `HTTP ${res.status}`;
-    if (typeof e.detail === "string") {
-      msg = e.detail;
-    } else if (Array.isArray(e.detail)) {
-      msg = e.detail
-        .map((d) => d.msg?.replace(/^Value error,\s*/i, "") || d.message || JSON.stringify(d))
-        .join(". ");
-    } else if (e.detail && typeof e.detail === "object") {
-      msg = e.detail.message || JSON.stringify(e.detail);
-    }
-    throw new Error(msg);
+    const e = (await res.json().catch(() => ({ detail: "Request failed" }))) as ApiErrorPayload;
+    throw new Error(parseApiErrorDetail(e, res.status));
   }
   if (res.status === 204) {
     return undefined as T;
@@ -197,8 +179,8 @@ export const api = {
     actions: () => f("/community/actions"),
     groups: () => f("/community/groups"),
     createAction: (b: Record<string, unknown>) => f("/community/actions", { method: "POST", body: JSON.stringify(b) }),
-    endorseAction: (id: string) => f(`/community/actions/${id}/endorse`, { method: "POST" }),
-    joinGroup: (id: string) => f(`/community/groups/${id}/join`, { method: "POST" }),
+    endorseAction: (id: string) => f(`/community/actions/${encodeURIComponent(id)}/endorse`, { method: "POST" }),
+    joinGroup: (id: string) => f(`/community/groups/${encodeURIComponent(id)}/join`, { method: "POST" }),
   },
   privacy: {
     exportArchive: () => fetchWithAuth(`${BASE}/privacy/export`),

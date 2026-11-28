@@ -2,6 +2,7 @@
 BreatheWise AI — FastAPI Application Entry Point
 Spec: Section 48
 """
+
 from __future__ import annotations
 
 import re
@@ -57,6 +58,7 @@ app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.add_middleware(SlowAPIMiddleware)
 
+
 def _resolve_request_id(request: Request) -> str:
     raw = (request.headers.get("x-request-id") or "").strip()
     if raw and re.fullmatch(r"[A-Za-z0-9._-]{1,64}", raw):
@@ -79,6 +81,13 @@ async def process_request(request: Request, call_next):
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
     response.headers["X-XSS-Protection"] = "1; mode=block"
+    response.headers["Permissions-Policy"] = "geolocation=(self), camera=(), microphone=()"
+    if settings.is_production:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    if request.url.path.startswith("/api/v1/auth/") or request.url.path.startswith(
+        "/api/v1/privacy/"
+    ):
+        response.headers.setdefault("Cache-Control", "no-store")
     logger.info(
         "http_request",
         request_id=req_id,
@@ -88,6 +97,7 @@ async def process_request(request: Request, call_next):
         duration_ms=round(duration_ms, 2),
     )
     return response
+
 
 # ------------------------------------------------------------------ #
 # CORS Middleware (added last so it wraps all responses & errors)
@@ -203,4 +213,3 @@ async def health_check():
 # API Routes (all prefixed with /api/v1/)
 # ------------------------------------------------------------------ #
 app.include_router(api_v1_router, prefix="/api/v1")
-

@@ -1,6 +1,7 @@
 """Unit tests for CPCB NAQI calculations and breakpoint interpolation.
 Validates implementation against CPCB National AQI guidelines (2014).
 """
+
 from __future__ import annotations
 
 from app.data_ingestion.aqi import compute_naqi, compute_sub_index, get_naqi_category
@@ -49,6 +50,7 @@ class TestSubIndexCalculations:
     def test_unknown_pollutant(self):
         si = compute_sub_index(50.0, "unknown_gas")
         assert si == 500  # Fallback for > 0
+
 
 class TestNAQIOverall:
     def test_dominant_pollutant_selection(self):

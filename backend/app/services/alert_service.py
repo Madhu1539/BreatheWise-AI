@@ -1,11 +1,11 @@
 """Alert service — evaluates threshold subscriptions against alert_subscriptions table."""
+
 from __future__ import annotations
 
 import logging
 import uuid
 from dataclasses import dataclass
-from datetime import datetime, timezone
-from typing import List
+from datetime import UTC, datetime
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -44,7 +44,7 @@ class AlertService:
         lon: float,
         current_naqi: int,
         station_name: str,
-    ) -> List[AlertEvent]:
+    ) -> list[AlertEvent]:
         result = await db.execute(
             text(
                 """
@@ -63,7 +63,7 @@ class AlertService:
             {"naqi": current_naqi, "lat": lat, "lon": lon},
         )
         rows = result.mappings().all()
-        events: List[AlertEvent] = []
+        events: list[AlertEvent] = []
         stage = self._get_stage(current_naqi)
         for row in rows:
             msg = (
@@ -77,7 +77,7 @@ class AlertService:
                     naqi=current_naqi,
                     threshold=row["naqi_threshold"],
                     station_name=station_name,
-                    triggered_at=datetime.now(timezone.utc),
+                    triggered_at=datetime.now(UTC),
                     message=msg,
                 )
             )
@@ -115,7 +115,7 @@ class AlertService:
         row["channel"] = (row.get("notification_channels") or [channel])[0]
         return row
 
-    async def get_user_alerts(self, db: AsyncSession, user_id: str) -> List[dict]:
+    async def get_user_alerts(self, db: AsyncSession, user_id: str) -> list[dict]:
         result = await db.execute(
             text(
                 """
@@ -144,11 +144,16 @@ class AlertService:
 
     @staticmethod
     def _get_stage(naqi: int) -> str:
-        if naqi <= 50: return "Good"
-        if naqi <= 100: return "Satisfactory"
-        if naqi <= 200: return "Moderate"
-        if naqi <= 300: return "Poor"
-        if naqi <= 400: return "Very Poor"
+        if naqi <= 50:
+            return "Good"
+        if naqi <= 100:
+            return "Satisfactory"
+        if naqi <= 200:
+            return "Moderate"
+        if naqi <= 300:
+            return "Poor"
+        if naqi <= 400:
+            return "Very Poor"
         return "Severe"
 
 

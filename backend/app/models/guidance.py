@@ -2,6 +2,7 @@
 SQLAlchemy ORM models — Guidance Knowledge Base.
 Corresponds to spec Section 32 DDL.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -42,7 +43,12 @@ class GuidanceDocument(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("data_sources.id", ondelete="RESTRICT"), nullable=False, index=True)
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("data_sources.id", ondelete="RESTRICT"),
+        nullable=False,
+        index=True,
+    )
     title: Mapped[str] = mapped_column(Text, nullable=False)
     document_type: Mapped[str] = mapped_column(String(50), nullable=False)
     jurisdiction: Mapped[str | None] = mapped_column(String(100))
@@ -60,7 +66,9 @@ class GuidanceDocument(Base):
 
     # Relationships
     source: Mapped["DataSource"] = relationship("DataSource", back_populates="guidance_documents")
-    chunks: Mapped[list["GuidanceChunk"]] = relationship("GuidanceChunk", back_populates="document", cascade="all, delete-orphan")
+    chunks: Mapped[list["GuidanceChunk"]] = relationship(
+        "GuidanceChunk", back_populates="document", cascade="all, delete-orphan"
+    )
 
 
 class GuidanceChunk(Base):
@@ -68,10 +76,16 @@ class GuidanceChunk(Base):
     Individual semantic chunks from guidance documents.
     Stores pgvector embeddings for similarity search.
     """
+
     __tablename__ = "guidance_chunks"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    guidance_document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("guidance_documents.id", ondelete="CASCADE"), nullable=False, index=True)
+    guidance_document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("guidance_documents.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     content: Mapped[str] = mapped_column(Text, nullable=False)
     section: Mapped[str | None] = mapped_column(String(255))
     heading: Mapped[str | None] = mapped_column(String(500))
@@ -84,8 +98,9 @@ class GuidanceChunk(Base):
     effective_from: Mapped[date | None] = mapped_column(Date)
     effective_until: Mapped[date | None] = mapped_column(Date)
     metadata_: Mapped[dict] = mapped_column("metadata", JSONB, nullable=False, default=dict)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
 
     # Relationships
     document: Mapped["GuidanceDocument"] = relationship("GuidanceDocument", back_populates="chunks")
-

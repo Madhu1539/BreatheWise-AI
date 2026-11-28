@@ -1,8 +1,9 @@
 """API Tests for Air Quality endpoints (/api/v1/air)."""
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 import pytest_asyncio
@@ -19,8 +20,8 @@ MOCK_USER = User(
     name="Test User",
     auth_provider="email",
     preferred_language="en",
-    created_at=datetime.now(timezone.utc),
-    updated_at=datetime.now(timezone.utc),
+    created_at=datetime.now(UTC),
+    updated_at=datetime.now(UTC),
 )
 
 
@@ -33,9 +34,7 @@ def auth_headers():
 @pytest_asyncio.fixture(scope="module")
 async def client():
     app.dependency_overrides[get_current_user] = lambda: MOCK_USER
-    async with AsyncClient(
-        transport=ASGITransport(app=app), base_url="http://test"
-    ) as c:
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as c:
         yield c
     app.dependency_overrides.pop(get_current_user, None)
 
@@ -91,10 +90,14 @@ async def test_current_aqi_coordinate_validation(client: AsyncClient, auth_heade
 @pytest.mark.asyncio
 async def test_nearby_stations_validation(client: AsyncClient, auth_headers: dict):
     """Verify radius and limit parameter bounds for /air/stations/nearby."""
-    res = await client.get("/api/v1/air/stations/nearby?lat=28.6&lon=77.2&radius_km=150", headers=auth_headers)
+    res = await client.get(
+        "/api/v1/air/stations/nearby?lat=28.6&lon=77.2&radius_km=150", headers=auth_headers
+    )
     assert res.status_code == 422
 
-    res = await client.get("/api/v1/air/stations/nearby?lat=28.6&lon=77.2&limit=100", headers=auth_headers)
+    res = await client.get(
+        "/api/v1/air/stations/nearby?lat=28.6&lon=77.2&limit=100", headers=auth_headers
+    )
     assert res.status_code == 422
 
 

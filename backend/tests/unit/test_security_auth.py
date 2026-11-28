@@ -1,4 +1,5 @@
 """Unit tests for Auth, Password validation, and JWT Token security."""
+
 from __future__ import annotations
 
 import uuid
@@ -31,6 +32,7 @@ class TestPasswordHashing:
         pw = "StrongPass123!"
         hashed = hash_password(pw)
         assert verify_password("WrongPassword!", hashed) is False
+
 
 class TestPasswordSchemaValidation:
     def test_valid_registration_password(self):
@@ -75,6 +77,7 @@ class TestPasswordSchemaValidation:
 
         req2 = RegisterRequest(email="u2@e.com", password="Pass1234", name="Jane Doe")
         assert req2.full_name == "Jane Doe"
+
 
 class TestJWTTokenSecurity:
     def test_create_and_verify_access_token(self):

@@ -5,16 +5,15 @@ Flow:
   POST /questions        -> validate -> safety check -> store -> return question_id
   GET  /questions/stream -> retrieve chunks -> rerank -> LLM stream -> SSE
 """
-from __future__ import annotations
 
 import asyncio
 import json
 import logging
 import uuid
-from datetime import datetime, timezone
-from typing import AsyncIterator, Optional
+from collections.abc import AsyncIterator
+from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import text
@@ -26,6 +25,7 @@ from app.ai.prompts.daily_decision_prompt_v1 import build_air_quality_qa_prompt
 from app.db.base import get_db
 from app.repositories.air_repository import AirRepository
 from app.security.auth import get_current_user
+from app.security.rate_limiter import RATE_LIMITS, limiter
 from app.services.reranker_service import reranker_service
 from app.services.retrieval_service import retrieval_service
 from app.services.safety_service import SafetyLevel, safety_service
@@ -49,8 +49,8 @@ class QuestionRequest(BaseModel):
     question: str = Field(..., min_length=2, max_length=2000)
     session_id: str = Field(default_factory=lambda: str(uuid.uuid4()))
     language: str = Field(default="en", pattern="^(en|hi)$")
-    lat: Optional[float] = Field(default=None, ge=-90, le=90)
-    lon: Optional[float] = Field(default=None, ge=-180, le=180)
+    lat: float | None = Field(default=None, ge=-90, le=90)
+    lon: float | None = Field(default=None, ge=-180, le=180)
 
 
 class QuestionResponse(BaseModel):
@@ -61,7 +61,9 @@ class QuestionResponse(BaseModel):
 
 
 @router.post("", response_model=QuestionResponse, status_code=202)
+@limiter.limit(RATE_LIMITS["questions"])
 async def submit_question(
+    request: Request,
     body: QuestionRequest,
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
@@ -83,7 +85,7 @@ async def submit_question(
             "safety_level": safety.level,
             "safety_message": safety.message,
             "safety_disclaimer": safety.redirect_advice,
-            "created_at": datetime.now(timezone.utc).isoformat(),
+            "created_at": datetime.now(UTC).isoformat(),
         },
     )
 
@@ -143,6 +145,49 @@ async def stream_answer(
     )
 
 
+async def _retrieve_grounded_chunks(
+    question: str, language: str, db: AsyncSession, llm
+) -> list[dict]:
+    """Fetch and rerank guidance chunks when the guidance corpus is populated."""
+    try:
+        has_chunks_r = await db.execute(text("SELECT 1 FROM guidance_chunks LIMIT 1"))
+        if has_chunks_r.first() is None:
+            return []
+        query_embedding = await llm.embed(question)
+        chunks = await retrieval_service.retrieve(
+            query=question,
+            db=db,
+            query_embedding=query_embedding,
+            language=language,
+        )
+        return reranker_service.rerank(question, chunks)
+    except Exception as exc:
+        logger.warning("RAG retrieval failed: %s - continuing without context", exc)
+        await db.rollback()
+        return []
+
+
+async def _load_aqi_context(q_data: dict, db: AsyncSession) -> str | None:
+    """Load formatted live local AQI context when coordinates are attached."""
+    lat = q_data.get("lat")
+    lon = q_data.get("lon")
+    if lat is None or lon is None:
+        return None
+    try:
+        air_res = await AirRepository(db).get_latest_reading_for_location(float(lat), float(lon))
+        if not air_res:
+            return None
+        station, reading = air_res
+        return (
+            f"Station: {station.get('name', 'Local monitoring station')} | "
+            f"NAQI: {reading.get('naqi')} ({reading.get('naqi_category', 'N/A')}) | "
+            f"PM2.5: {reading.get('pm25')} µg/m³ | PM10: {reading.get('pm10')} µg/m³"
+        )
+    except Exception as exc:
+        logger.warning("AQI context lookup failed: %s", exc)
+        return None
+
+
 async def _stream_generator(q_data: dict, db: AsyncSession) -> AsyncIterator[str]:
     """Core streaming logic: safety -> live AQI / RAG -> LLM stream."""
     safety_level = SafetyLevel(q_data["safety_level"])
@@ -158,46 +203,15 @@ async def _stream_generator(q_data: dict, db: AsyncSession) -> AsyncIterator[str
         return
 
     llm = get_llm_service()
-
-    # Check if guidance_chunks has any rows before running embedding + vector search
-    chunks: list[dict] = []
-    try:
-        has_chunks_r = await db.execute(text("SELECT 1 FROM guidance_chunks LIMIT 1"))
-        if has_chunks_r.first() is not None:
-            query_embedding = await llm.embed(question)
-            chunks = await retrieval_service.retrieve(
-                query=question,
-                db=db,
-                query_embedding=query_embedding,
-                language=language,
-            )
-            chunks = reranker_service.rerank(question, chunks)
-    except Exception as exc:
-        logger.warning("RAG retrieval failed: %s - continuing without context", exc)
-        await db.rollback()
-
-    # Inject live AQI context separately from RAG document references
+    chunks = await _retrieve_grounded_chunks(question, language, db, llm)
     context_snippets = [c["content"] for c in chunks[:5]]
-    aqi_context: Optional[str] = None
-    if q_data.get("lat") is not None and q_data.get("lon") is not None:
-        try:
-            air_res = await AirRepository(db).get_latest_reading_for_location(
-                float(q_data["lat"]), float(q_data["lon"])
-            )
-            if air_res:
-                station, reading = air_res
-                aqi_context = (
-                    f"Station: {station.get('name', 'Local monitoring station')} | "
-                    f"NAQI: {reading.get('naqi')} ({reading.get('naqi_category', 'N/A')}) | "
-                    f"PM2.5: {reading.get('pm25')} µg/m³ | PM10: {reading.get('pm10')} µg/m³"
-                )
-        except Exception as exc:
-            logger.warning("AQI context lookup failed: %s", exc)
+    aqi_context = await _load_aqi_context(q_data, db)
 
     intent = await intent_router.classify(question)
     citations = [
         {"title": c.get("doc_title", ""), "url": c.get("source_url", "")}
-        for c in chunks[:5] if c.get("source_url")
+        for c in chunks[:5]
+        if c.get("source_url")
     ]
 
     prompt = build_air_quality_qa_prompt(
@@ -219,8 +233,9 @@ async def _stream_generator(q_data: dict, db: AsyncSession) -> AsyncIterator[str
             full_response += disclaimer
             yield f"data: {json.dumps({'type': 'token', 'content': disclaimer})}\n\n"
 
-        if citations:
-            yield f"data: {json.dumps({'type': 'citations', 'citations': [c['title'] or c['url'] for c in citations if c['title'] or c['url']]})}\n\n"
+        citation_labels = [c["title"] or c["url"] for c in citations if c["title"] or c["url"]]
+        if citation_labels:
+            yield f"data: {json.dumps({'type': 'citations', 'citations': citation_labels})}\n\n"
 
     except Exception as exc:
         logger.error("LLM streaming error: %s", exc)
@@ -245,7 +260,7 @@ async def _stream_generator(q_data: dict, db: AsyncSession) -> AsyncIterator[str
 
 @router.get("/history")
 async def get_history(
-    session_id: Optional[str] = Query(default=None),
+    session_id: str | None = Query(default=None),
     limit: int = Query(default=20, le=100),
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),

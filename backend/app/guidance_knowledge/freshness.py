@@ -1,9 +1,9 @@
 """Guidance chunk freshness checker — detects stale knowledge."""
+
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
-from typing import List
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -20,8 +20,8 @@ class FreshnessChecker:
         self,
         db: AsyncSession,
         max_age_days: int = STALE_DAYS_DEFAULT,
-    ) -> List[dict]:
-        cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+    ) -> list[dict]:
+        cutoff = datetime.now(UTC) - timedelta(days=max_age_days)
         result = await db.execute(
             text("""
                 SELECT id, doc_title, topic, language, published_date,
@@ -39,7 +39,7 @@ class FreshnessChecker:
     async def mark_stale(
         self,
         db: AsyncSession,
-        chunk_ids: List[str],
+        chunk_ids: list[str],
     ) -> int:
         if not chunk_ids:
             return 0
@@ -76,4 +76,3 @@ class FreshnessChecker:
 
 
 freshness_checker = FreshnessChecker()
-

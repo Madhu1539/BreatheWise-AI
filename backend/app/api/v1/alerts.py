@@ -1,4 +1,5 @@
 """Alert subscription CRUD endpoints."""
+
 from __future__ import annotations
 
 from uuid import UUID
@@ -15,7 +16,9 @@ router = APIRouter(prefix="/alerts", tags=["Alerts"])
 
 
 class AlertCreate(BaseModel):
-    naqi_threshold: int = Field(..., ge=50, le=500, description="Trigger when NAQI exceeds this value")
+    naqi_threshold: int = Field(
+        ..., ge=50, le=500, description="Trigger when NAQI exceeds this value"
+    )
     lat: float = Field(..., ge=-90, le=90)
     lon: float = Field(..., ge=-180, le=180)
     channel: str = Field(default="push", pattern="^(push|email|sms)$")

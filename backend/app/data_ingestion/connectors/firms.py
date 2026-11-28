@@ -1,4 +1,5 @@
 """NASA FIRMS fire data connector. Spec Section 25.3."""
+
 from __future__ import annotations
 
 import csv
@@ -13,8 +14,11 @@ logger = structlog.get_logger(__name__)
 settings = get_settings()
 BASE = "https://firms.modaps.eosdis.nasa.gov"
 
+
 class FIRMSConnector:
-    async def fetch_fires_near(self, lat: float, lon: float, radius_km: int = 100, days: int = 1) -> list[dict]:
+    async def fetch_fires_near(
+        self, lat: float, lon: float, radius_km: int = 100, days: int = 1
+    ) -> list[dict]:
         api_key = settings.firms_api_key
         if not api_key:
             logger.warning("firms_no_key")
@@ -36,13 +40,15 @@ class FIRMSConnector:
         try:
             for row in csv.DictReader(io.StringIO(text)):
                 try:
-                    out.append({
-                        "lat": float(row.get("latitude", 0)),
-                        "lon": float(row.get("longitude", 0)),
-                        "confidence": row.get("confidence", ""),
-                        "acq_date": row.get("acq_date", ""),
-                        "frp": float(row.get("frp", 0)),
-                    })
+                    out.append(
+                        {
+                            "lat": float(row.get("latitude", 0)),
+                            "lon": float(row.get("longitude", 0)),
+                            "confidence": row.get("confidence", ""),
+                            "acq_date": row.get("acq_date", ""),
+                            "frp": float(row.get("frp", 0)),
+                        }
+                    )
                 except (ValueError, TypeError) as exc:
                     logger.debug("firms_row_parse_skipped", error=str(exc))
         except csv.Error as exc:

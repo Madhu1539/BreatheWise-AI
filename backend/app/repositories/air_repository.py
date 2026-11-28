@@ -1,9 +1,9 @@
 """Air readings repository — async CRUD for air_readings & live Open-Meteo fallback."""
+
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timedelta, timezone
-from typing import List, Optional, Tuple
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from sqlalchemy import and_, select, text
@@ -29,7 +29,7 @@ class AirRepository:
         lon: float,
         radius_km: float = 25.0,
         limit: int = 5,
-    ) -> List[Station]:
+    ) -> list[Station]:
         """Return stations within radius_km ordered by distance (PostGIS)."""
         result = await self.db.execute(
             text(
@@ -62,8 +62,8 @@ class AirRepository:
         self,
         station_id: str,
         max_age_hours: int = 4,
-    ) -> Optional[AirReading]:
-        cutoff = datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
+    ) -> AirReading | None:
+        cutoff = datetime.now(UTC) - timedelta(hours=max_age_hours)
         result = await self.db.execute(
             select(AirReading)
             .where(
@@ -82,14 +82,14 @@ class AirRepository:
         lat: float,
         lon: float,
         radius_km: float = 25.0,
-        max_age_hours: Optional[int] = 4,
-    ) -> Optional[Tuple[dict, dict]]:
+        max_age_hours: int | None = 4,
+    ) -> tuple[dict, dict] | None:
         """Return (station_row, reading_row) for the nearest station with data."""
         stations = await self.get_nearest_stations(lat, lon, radius_km=radius_km, limit=10)
         cutoff = (
-            datetime.now(timezone.utc) - timedelta(hours=max_age_hours)
+            datetime.now(UTC) - timedelta(hours=max_age_hours)
             if max_age_hours is not None
-            else datetime(2000, 1, 1, tzinfo=timezone.utc)
+            else datetime(2000, 1, 1, tzinfo=UTC)
         )
         for station in stations:
             result = await self.db.execute(
@@ -109,7 +109,7 @@ class AirRepository:
                 return dict(station), dict(row)
         return None
 
-    async def _fetch_open_meteo(self, lat: float, lon: float) -> Optional[Tuple[dict, dict]]:
+    async def _fetch_open_meteo(self, lat: float, lon: float) -> tuple[dict, dict] | None:
         """Live fallback via Open-Meteo Air Quality API when no local station is within 50km."""
         url = (
             "https://air-quality-api.open-meteo.com/v1/air-quality"
@@ -134,9 +134,7 @@ class AirRepository:
         co_ug = data.get("carbon_monoxide")  # Open-Meteo returns CO in ug/m3
         co_mg = round(co_ug / 1000.0, 2) if co_ug is not None else None
 
-        naqi, cat, sub_idx = compute_naqi(
-            pm25=pm25, pm10=pm10, no2=no2, o3=o3, co=co_ug, so2=so2
-        )
+        naqi, cat, sub_idx = compute_naqi(pm25=pm25, pm10=pm10, no2=no2, o3=o3, co=co_ug, so2=so2)
         if naqi is None:
             return None
 
@@ -158,7 +156,7 @@ class AirRepository:
             "so2": so2,
             "o3": o3,
             "co": co_mg,
-            "observed_at": datetime.now(timezone.utc),
+            "observed_at": datetime.now(UTC),
             "quality_flag": "modelled",
         }
         return station, reading
@@ -167,7 +165,7 @@ class AirRepository:
         self,
         lat: float,
         lon: float,
-    ) -> Optional[Tuple[dict, dict]]:
+    ) -> tuple[dict, dict] | None:
         """
         Resolve best air quality reading for any coordinates:
           1. Local DB station within 25km (<=6h)
@@ -197,7 +195,7 @@ class AirRepository:
         self,
         station_id: str,
         hours: int = 24,
-    ) -> List[dict]:
+    ) -> list[dict]:
         result = await self.db.execute(
             text(
                 """

@@ -1,8 +1,9 @@
 """Two-stage intent router. Spec Section 73.3."""
+
 from __future__ import annotations
 
 import re
-from enum import Enum
+from enum import StrEnum
 
 import structlog
 
@@ -12,7 +13,7 @@ from app.ai.providers.base import LLMMessage
 logger = structlog.get_logger(__name__)
 
 
-class IntentType(str, Enum):
+class IntentType(StrEnum):
     A_REAL_TIME_AQI = "REAL_TIME_AQI"
     B_FORECAST = "FORECAST"
     C_HEALTH_CONCERN = "HEALTH_CONCERN"
@@ -28,19 +29,75 @@ Intent = IntentType
 IntentCategory = IntentType
 
 EMERGENCY_KW = [
-    "cant breathe", "cannot breathe", "difficulty breathing", "chest pain", "choking",
-    "unconscious", "emergency", "call ambulance", "hospital", "shortness of breath", "fainting",
-    "saans nahi", "saans lene mein", "seene mein dard", "behosh", "ambulance", "aspatal"
+    "cant breathe",
+    "cannot breathe",
+    "difficulty breathing",
+    "chest pain",
+    "choking",
+    "unconscious",
+    "emergency",
+    "call ambulance",
+    "hospital",
+    "shortness of breath",
+    "fainting",
+    "saans nahi",
+    "saans lene mein",
+    "seene mein dard",
+    "behosh",
+    "ambulance",
+    "aspatal",
 ]
 OFF_TOPIC = [r"\bcricket\b", r"\bbolly\b", r"\brecipe\b", r"\bstock market\b", r"\bcrypto\b"]
 
 KEYWORD_RULES: list[tuple[list[str], IntentType]] = [
-    (["indoor", "purifier", "hepa", "window", "ventilation", "kitchen", "cooking", "room", "home air"], IntentType.D_INDOOR),
-    (["asthma", "child", "children", "elderly", "pregnant", "pregnancy", "health", "mask", "n95", "exercise", "jog", "run", "walk", "outside", "outdoors", "pm2.5", "pm10", "lung", "breathe"], IntentType.C_HEALTH_CONCERN),
+    (
+        [
+            "indoor",
+            "purifier",
+            "hepa",
+            "window",
+            "ventilation",
+            "kitchen",
+            "cooking",
+            "room",
+            "home air",
+        ],
+        IntentType.D_INDOOR,
+    ),
+    (
+        [
+            "asthma",
+            "child",
+            "children",
+            "elderly",
+            "pregnant",
+            "pregnancy",
+            "health",
+            "mask",
+            "n95",
+            "exercise",
+            "jog",
+            "run",
+            "walk",
+            "outside",
+            "outdoors",
+            "pm2.5",
+            "pm10",
+            "lung",
+            "breathe",
+        ],
+        IntentType.C_HEALTH_CONCERN,
+    ),
     (["forecast", "tomorrow", "week", "later", "evening", "morning"], IntentType.B_FORECAST),
     (["aqi", "naqi", "current", "pollution", "air quality", "today"], IntentType.A_REAL_TIME_AQI),
-    (["commute", "metro", "bus", "car", "cycle", "ev", "emission", "sustainable"], IntentType.E_SUSTAINABLE),
-    (["community", "neighborhood", "neighbourhood", "school", "burn", "burning", "report"], IntentType.G_COMMUNITY),
+    (
+        ["commute", "metro", "bus", "car", "cycle", "ev", "emission", "sustainable"],
+        IntentType.E_SUSTAINABLE,
+    ),
+    (
+        ["community", "neighborhood", "neighbourhood", "school", "burn", "burning", "report"],
+        IntentType.G_COMMUNITY,
+    ),
 ]
 
 CLASSIFY_PROMPT = """Classify this air quality assistant query into one of:

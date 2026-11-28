@@ -1,8 +1,9 @@
 """Production readiness tests: health, reliability, authz, DB failures, Gemini, RAG, and connectors."""
+
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
@@ -32,8 +33,8 @@ def _make_mock_user() -> User:
         name="Readiness User",
         auth_provider="email",
         preferred_language="en",
-        created_at=datetime.now(timezone.utc),
-        updated_at=datetime.now(timezone.utc),
+        created_at=datetime.now(UTC),
+        updated_at=datetime.now(UTC),
     )
 
 
@@ -59,7 +60,9 @@ class TestSystemHealthAndTracing:
         fake_engine = MagicMock()
         fake_engine.connect.return_value = broken_conn
         with patch("app.main.engine", fake_engine):
-            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as client:
                 res = await client.get("/health")
                 assert res.status_code == 503
                 body = res.json()
@@ -81,7 +84,9 @@ class TestAuthAndAuthorizationHardening:
                 ("GET", "/api/v1/questions/history"),
             ]:
                 res = await client.request(method, path)
-                assert res.status_code == 401, f"Expected 401 for {method} {path}, got {res.status_code}"
+                assert res.status_code == 401, (
+                    f"Expected 401 for {method} {path}, got {res.status_code}"
+                )
 
     @pytest.mark.asyncio
     async def test_invalid_uuid_path_params_return_422(self):
@@ -89,7 +94,9 @@ class TestAuthAndAuthorizationHardening:
         app.dependency_overrides[get_current_user] = lambda: mock_user
         app.dependency_overrides[get_current_user_id] = lambda: mock_user.id
         try:
-            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as client:
                 r1 = await client.delete("/api/v1/alerts/not-a-uuid")
                 r2 = await client.post("/api/v1/community/groups/not-a-uuid/join")
                 r3 = await client.post("/api/v1/community/actions/not-a-uuid/endorse")
@@ -142,7 +149,9 @@ class TestAuthAndAuthorizationHardening:
         app.dependency_overrides[get_current_user] = lambda: mock_user
         app.dependency_overrides[get_db] = lambda: AsyncMock()
         try:
-            async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            async with AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://test"
+            ) as client:
                 res = await client.get(
                     "/api/v1/questions/stream?question_id=owned-q&session_id=wrong-session"
                 )
@@ -194,7 +203,9 @@ class TestGeminiAndRAGIntegration:
 
     @pytest.mark.asyncio
     async def test_gemini_complete_fallback_and_embed(self):
-        fake_usage = SimpleNamespace(prompt_token_count=10, candidates_token_count=20, total_token_count=30)
+        fake_usage = SimpleNamespace(
+            prompt_token_count=10, candidates_token_count=20, total_token_count=30
+        )
         fake_resp = SimpleNamespace(text="Wear an N95 mask.", usage_metadata=fake_usage)
         mock_model_primary = MagicMock()
         mock_model_primary.generate_content_async = AsyncMock(side_effect=RuntimeError("quota"))
@@ -220,7 +231,9 @@ class TestGeminiAndRAGIntegration:
             mock_settings.embedding_dimensions = 1536
 
             provider = GeminiProvider()
-            out = await provider.complete([LLMMessage(role="user", content="Should I wear a mask?")])
+            out = await provider.complete(
+                [LLMMessage(role="user", content="Should I wear a mask?")]
+            )
             assert out.content == "Wear an N95 mask."
             assert out.model == "gemini-3.1-flash-lite-preview"
 
@@ -235,8 +248,16 @@ class TestGeminiAndRAGIntegration:
         assert svc._bm25(["pm25"], ["", ""]) == [0.0, 0.0]
 
         fake_rows = [
-            {"id": "1", "content": "Avoid outdoor exercise when PM2.5 is high.", "cosine_similarity": 0.9},
-            {"id": "2", "content": "PM2.5 fine particles penetrate deep into lungs and cause asthma flares.", "cosine_similarity": 0.85},
+            {
+                "id": "1",
+                "content": "Avoid outdoor exercise when PM2.5 is high.",
+                "cosine_similarity": 0.9,
+            },
+            {
+                "id": "2",
+                "content": "PM2.5 fine particles penetrate deep into lungs and cause asthma flares.",
+                "cosine_similarity": 0.85,
+            },
         ]
         with patch.object(svc, "_vector_search", new=AsyncMock(return_value=fake_rows)):
             ranked = await svc.retrieve(
@@ -255,7 +276,9 @@ class TestGeminiAndRAGIntegration:
         assert invalid == [9]
         assert "[9]" not in cleaned
 
-        audit = NumberValidator.audit_claims("Reduces exposure by 92% reduction.", allowed_percentages=[50.0])
+        audit = NumberValidator.audit_claims(
+            "Reduces exposure by 92% reduction.", allowed_percentages=[50.0]
+        )
         assert audit["has_ungrounded_numbers"] is True
 
         router = IntentRouter()
@@ -275,20 +298,28 @@ class TestExternalConnectorsResilience:
         assert len(parsed) == 1
         assert parsed[0]["frp"] == 15.2
 
-        aq_rows = OpenAQConnector()._normalize([
-            {
-                "locationId": 42,
-                "location": {"name": "Station A", "city": "Delhi", "coordinates": {"latitude": 28.6, "longitude": 77.2}},
-                "datetime": {"utc": "2026-11-28T00:00:00Z"},
-                "measurements": [{"parameter": "pm25", "value": 120.5, "unit": "µg/m³"}],
-            }
-        ])
+        aq_rows = OpenAQConnector()._normalize(
+            [
+                {
+                    "locationId": 42,
+                    "location": {
+                        "name": "Station A",
+                        "city": "Delhi",
+                        "coordinates": {"latitude": 28.6, "longitude": 77.2},
+                    },
+                    "datetime": {"utc": "2026-11-28T00:00:00Z"},
+                    "measurements": [{"parameter": "pm25", "value": 120.5, "unit": "µg/m³"}],
+                }
+            ]
+        )
         assert aq_rows[0]["pm25"] == 120.5
 
-        meteo_rows = OpenMeteoConnector().normalize_air_quality_forecast({
-            "latitude": 28.6,
-            "longitude": 77.2,
-            "hourly": {"time": ["2026-11-28T00:00"], "pm2_5": [95.0]},
-        })
+        meteo_rows = OpenMeteoConnector().normalize_air_quality_forecast(
+            {
+                "latitude": 28.6,
+                "longitude": 77.2,
+                "hourly": {"time": ["2026-11-28T00:00"], "pm2_5": [95.0]},
+            }
+        )
         assert len(meteo_rows) == 1
         assert meteo_rows[0]["pm25"] == 95.0

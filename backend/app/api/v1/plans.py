@@ -1,10 +1,11 @@
 """Plans endpoints. Spec Section 49.5 — raw SQL matching real PostgreSQL schema."""
+
 from __future__ import annotations
 
 from uuid import UUID
 
 import structlog
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Body, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +13,7 @@ from app.data_ingestion.aqi import get_naqi_category
 from app.db.base import get_db
 from app.repositories.air_repository import AirRepository
 from app.repositories.household_repository import HouseholdRepository
+from app.schemas.plans import GeneratePlanRequest
 from app.security.auth import get_current_user_id
 from app.services.planner_service import generate_daily_plan
 
@@ -121,12 +123,12 @@ async def _get_plan_with_items(db: AsyncSession, plan_id: UUID) -> dict:
 
 @router.post("/generate", status_code=201)
 async def generate_plan(
-    body: dict,
+    body: GeneratePlanRequest = Body(default_factory=GeneratePlanRequest),
     uid: UUID = Depends(get_current_user_id),
     db: AsyncSession = Depends(get_db),
 ):
-    lat = float(body.get("lat", 28.6139))
-    lon = float(body.get("lon", 77.2090))
+    lat = float(body.lat)
+    lon = float(body.lon)
 
     # Auto-create household if missing
     hh_repo = HouseholdRepository(db)

@@ -1,12 +1,13 @@
 """Safety service — emergency keyword detection and pre-generation health safety check."""
+
 from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from enum import Enum
+from enum import StrEnum
 
 
-class SafetyLevel(str, Enum):
+class SafetyLevel(StrEnum):
     SAFE = "SAFE"
     CAUTION = "CAUTION"
     EMERGENCY = "EMERGENCY"

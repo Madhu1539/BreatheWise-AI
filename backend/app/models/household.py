@@ -2,6 +2,7 @@
 SQLAlchemy ORM models — Household & related tables.
 Corresponds to spec Section 32 DDL.
 """
+
 from __future__ import annotations
 
 import uuid
@@ -65,17 +66,37 @@ class Household(Base):
     cooking_fuel: Mapped[str | None] = mapped_column(String(50))
     heating_method: Mapped[str | None] = mapped_column(String(50))
     budget_tier: Mapped[str] = mapped_column(String(20), nullable=False, default="low")
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now()
+    )
 
     # Relationships
     user: Mapped["User"] = relationship("User", back_populates="household")
-    members: Mapped[list["HouseholdMember"]] = relationship("HouseholdMember", back_populates="household", cascade="all, delete-orphan")
-    saved_places: Mapped[list["SavedPlace"]] = relationship("SavedPlace", back_populates="household", cascade="all, delete-orphan")
-    devices: Mapped[list["HomeDevice"]] = relationship("HomeDevice", back_populates="household", cascade="all, delete-orphan")
-    mobility_profile: Mapped["MobilityProfile | None"] = relationship("MobilityProfile", back_populates="household", uselist=False, cascade="all, delete-orphan", lazy="noload")
-    plans: Mapped[list["Plan"]] = relationship("Plan", back_populates="household", cascade="all, delete-orphan")
-    impact_logs: Mapped[list["ImpactLog"]] = relationship("ImpactLog", back_populates="household", cascade="all, delete-orphan")
+    members: Mapped[list["HouseholdMember"]] = relationship(
+        "HouseholdMember", back_populates="household", cascade="all, delete-orphan"
+    )
+    saved_places: Mapped[list["SavedPlace"]] = relationship(
+        "SavedPlace", back_populates="household", cascade="all, delete-orphan"
+    )
+    devices: Mapped[list["HomeDevice"]] = relationship(
+        "HomeDevice", back_populates="household", cascade="all, delete-orphan"
+    )
+    mobility_profile: Mapped["MobilityProfile | None"] = relationship(
+        "MobilityProfile",
+        back_populates="household",
+        uselist=False,
+        cascade="all, delete-orphan",
+        lazy="noload",
+    )
+    plans: Mapped[list["Plan"]] = relationship(
+        "Plan", back_populates="household", cascade="all, delete-orphan"
+    )
+    impact_logs: Mapped[list["ImpactLog"]] = relationship(
+        "ImpactLog", back_populates="household", cascade="all, delete-orphan"
+    )
 
 
 class HouseholdMember(Base):
@@ -88,7 +109,12 @@ class HouseholdMember(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("households.id", ondelete="CASCADE"), nullable=False, index=True)
+    household_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("households.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     label: Mapped[str] = mapped_column(String(100), nullable=False)
     age_band: Mapped[str] = mapped_column(String(20), nullable=False)
     sensitivity_flags: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
@@ -112,7 +138,12 @@ class SavedPlace(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("households.id", ondelete="CASCADE"), nullable=False, index=True)
+    household_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("households.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     type: Mapped[str] = mapped_column(String(20), nullable=False)
     label: Mapped[str | None] = mapped_column(String(100))
     # PostGIS Geography(POINT, 4326)
@@ -121,7 +152,9 @@ class SavedPlace(Base):
 
     # Relationships
     household: Mapped["Household"] = relationship("Household", back_populates="saved_places")
-    alert_subscriptions: Mapped[list["AlertSubscription"]] = relationship("AlertSubscription", back_populates="place")
+    alert_subscriptions: Mapped[list["AlertSubscription"]] = relationship(
+        "AlertSubscription", back_populates="place"
+    )
 
 
 class HomeDevice(Base):
@@ -136,7 +169,12 @@ class HomeDevice(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("households.id", ondelete="CASCADE"), nullable=False, index=True)
+    household_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True),
+        ForeignKey("households.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
     device_type: Mapped[str] = mapped_column(String(20), nullable=False)
     model: Mapped[str | None] = mapped_column(String(255))
     cadr_m3h: Mapped[float | None] = mapped_column(Numeric)
@@ -163,7 +201,9 @@ class MobilityProfile(Base):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    household_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("households.id", ondelete="CASCADE"), nullable=False)
+    household_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("households.id", ondelete="CASCADE"), nullable=False
+    )
     mode: Mapped[str] = mapped_column(String(50), nullable=False)
     distance_km: Mapped[float | None] = mapped_column(Numeric)
     schedule: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
@@ -172,4 +212,3 @@ class MobilityProfile(Base):
 
     # Relationships
     household: Mapped["Household"] = relationship("Household", back_populates="mobility_profile")
-

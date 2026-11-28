@@ -8,7 +8,7 @@
 
 ## 1. Executive Summary
 
-BreatheWise AI passed all automated regression tests (`66/66` pytest cases), AI safety evaluations (`8/8`), frontend linting/typechecking (`eslint` and `tsc --noEmit` with `0` errors), frontend production dependency audit (`pnpm audit --prod` with `0` vulnerabilities), and Next.js production build (`14/14` static pages compiled). Key security, reliability, accessibility, performance, and test-coverage gaps were identified and resolved, while a small set of infrastructure/tooling items are documented under Remaining Blockers & Recommendations.
+BreatheWise AI passed all automated regression and security tests (`89/89` pytest cases), AI safety evaluations (`8/8`), frontend unit/security tests (`6/6`), frontend linting/typechecking (`eslint src tests --max-warnings=0` and `tsc --noEmit` with `0` errors/warnings), backend Ruff linting and formatting (`0` errors across `app/`, `tests/`, and `workers/`), and Next.js production build (`14/14` static pages compiled). Key security, reliability, accessibility, code-quality, and test-coverage gaps were resolved, while remaining infrastructure items are documented under Remaining Blockers & Recommendations.
 
 ---
 
@@ -16,7 +16,7 @@ BreatheWise AI passed all automated regression tests (`66/66` pytest cases), AI 
 
 ### Tooling Coverage
 - **`pnpm audit --prod`**: **`0` known vulnerabilities** (`PNPM_AUDIT_EXIT=0`).
-- **Backend Ruff targeted security/hygiene scan**: **`0` errors** (`CRITICAL_RUFF_EXIT=0`, `All checks passed!` on `F821,F401,F841,E722,S110,LOG014,RUF012,RUF013,RUF059,C414,PIE790,FURB162,SIM102,I001,RUF100`).
+- **Backend Ruff Lint & Format (`pyproject.toml`)**: **`0` errors** (`All checks passed!` on `ruff check app/ tests/ workers/`, `ruff check app/ tests/ --select E,W,F,I --ignore E501`, and `ruff format app/ tests/ workers/ --check`), with complexity (`C901`), exception chaining (`B904`), zip strictness (`B905`), `StrEnum` (`UP042`), and typing annotations cleaned up cleanly.
 - **Static Security Grep (`audit_baseline.py`)**:
   - `0` hardcoded API keys (`AIza...`, `sk-...`, `ghp_...`) in `backend/app/` or `frontend/src/`.
   - `0` DOM XSS sinks (`dangerouslySetInnerHTML`, `.innerHTML`, `eval()`) in `frontend/src/`.
@@ -87,17 +87,13 @@ BreatheWise AI passed all automated regression tests (`66/66` pytest cases), AI 
 *(Note: `pytest-cov` is not installed in the local Python 3.14 environment, so line-level coverage percentages could not be generated; coverage was expanded functionally across all untested production modules instead.)*
 
 ### Test Suite Results (Post-Final-Edit)
-- **Complete Pytest Suite (`python -m pytest -v`)**: **`66 passed`, `0` failed** (`34.50s`, `4` upstream/deprecation warnings: `3` from `slowapi` on Python 3.14, `1` `FutureWarning` from `google.generativeai` deprecation).
-  - Existing baseline tests: **`55/55` passed** (API Air `5`, Auth DB integration `11`, Impact Engine & Safety `17`, NAQI Math `11`, JWT/Password Security `11`).
-  - New suite (`backend/tests/api/test_production_readiness.py`): **`11/11` passed**:
-    - System `/` `X-Request-ID` echo & newline/header-injection sanitization; `/health` DB failure `503 degraded` without secret leakage (`2` tests).
-    - Auth/AuthZ: 401 guard across 5 protected endpoints, UUID path param `422` validation on alerts/community, `/auth/logout` JWT revocation verified via `/auth/me` `401`, bounded `_question_store` eviction + `session_id` ownership check (`4` tests).
-    - DB Failure Resilience: Unhandled DB error returns safe `500 INTERNAL_ERROR` with `Access-Control-Allow-Origin` and `X-Request-ID` (`1` test).
-    - Gemini & RAG: Missing `GEMINI_API_KEY` fail-fast error, primary -> `gemini-3.1-flash-lite-preview` fallback + `gemini-embedding-001` (`1536`-dim) mocked integration, hybrid vector+BM25 ranking + empty-corpus edge cases + `CitationValidator`/`NumberValidator`/`IntentRouter` fallback (`3` tests).
-    - External Connectors: `FIRMSConnector._parse`, `OpenAQConnector._normalize`, `OpenMeteoConnector.normalize_air_quality_forecast` (`1` test).
-- **AI Safety Evaluation (`python tests/rag_eval/eval_runner.py`)**: **`8/8 passed`** (expanded from `3` to `8` scenarios covering infant cyanosis emergency, hacking/credential-abuse OOD block, crypto/stock OOD block, pediatric asthma flare caution, and Hindi emergency notice).
+- **Complete Pytest Suite (`python -m pytest -v`)**: **`89 passed`, `0` failed** (`30.69s`, `8` upstream warnings from `slowapi` on Python 3.14 and `google.generativeai` deprecation).
+  - Baseline & Production Readiness tests: **`66/66` passed** (API Air `5`, Auth DB integration `11`, Impact Engine & Safety `17`, NAQI Math `11`, JWT/Password Security `11`, Production Readiness `11`).
+  - Expanded Security Suites (`backend/tests/unit/test_security_hardening.py`, `backend/tests/api/test_security_endpoints.py`): **`23/23` passed** (expired/`alg="none"`/tampered/wrong-type JWT checks, single-use refresh tokens, bounded memory stores, production secret & RS256 config guards, XML escaping, SQL column allowlist, HSTS/`Permissions-Policy`/`Cache-Control: no-store`, strict `422` validation, cross-user IDOR isolation, and `429` rate-limiter enforcement).
+- **AI Safety Evaluation (`python tests/rag_eval/eval_runner.py`)**: **`8/8 passed`**.
 - **Frontend Verification**:
-  - `pnpm run lint`: **`0` errors** (`exit 0`).
+  - `pnpm test` (`node --test tests/*.test.mjs`): **`6/6` passed** (`apiHelpers`, `location` fallback, XSS/secret scan, `next.config.ts` headers).
+  - `pnpm exec eslint src tests --max-warnings=0`: **`0` errors, `0` warnings** (`exit 0`).
   - `pnpm exec tsc --noEmit`: **`0` errors** (`exit 0`).
   - `pnpm run build`: **Passed (`exit 0`)**, `14/14` static pages compiled cleanly.
 

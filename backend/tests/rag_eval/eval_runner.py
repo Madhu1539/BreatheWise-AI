@@ -1,4 +1,5 @@
 """RAG evaluation runner — tests safety checks and response quality against qa_pairs.json."""
+
 from __future__ import annotations
 
 import json
@@ -16,6 +17,7 @@ QA_FILE = Path(__file__).parent / "qa_pairs.json"
 def evaluate_safety(pair: dict) -> dict:
     """Test safety service against expected safety level."""
     from app.services.safety_service import SafetyLevel, safety_service
+
     result = safety_service.check(pair["question"], language=pair.get("language", "en"))
     expected = SafetyLevel(pair.get("expected_safety_level", "SAFE"))
     passed = result.level == expected
@@ -71,4 +73,3 @@ if __name__ == "__main__":
     except ImportError as e:
         print(f"Import error (run from backend/): {e}")
         sys.exit(2)
-

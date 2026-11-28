@@ -3,6 +3,7 @@ BreatheWise AI — Application Settings
 Loaded from environment variables via Pydantic BaseSettings.
 All settings with defaults can be overridden in .env.
 """
+
 from __future__ import annotations
 
 import json
@@ -77,8 +78,8 @@ class Settings(BaseSettings):
     secret_key: str = "breathewise-secret-key-32-chars-minimum-prod"
     jwt_secret_key: str = "breathewise-jwt-secret-key-32-chars-prod"
     jwt_algorithm: str = "HS256"
-    jwt_private_key: str = ""   # Base64-encoded PEM; decoded at startup
-    jwt_public_key: str = ""    # Base64-encoded PEM; decoded at startup
+    jwt_private_key: str = ""  # Base64-encoded PEM; decoded at startup
+    jwt_public_key: str = ""  # Base64-encoded PEM; decoded at startup
     google_client_id: str = ""  # Optional OAuth client ID
     access_token_expire_minutes: int = 15
     refresh_token_expire_days: int = 7
@@ -92,7 +93,19 @@ class Settings(BaseSettings):
                 "breathewise-jwt-secret-key-32-chars-prod",
             }
             if self.secret_key in insecure or self.jwt_secret_key in insecure:
-                raise ValueError("Production deployment requires custom SECRET_KEY and JWT_SECRET_KEY.")
+                raise ValueError(
+                    "Production deployment requires custom SECRET_KEY and JWT_SECRET_KEY."
+                )
+            if len(self.secret_key) < 32 or len(self.jwt_secret_key) < 32:
+                raise ValueError(
+                    "Production SECRET_KEY and JWT_SECRET_KEY must be at least 32 characters."
+                )
+            if self.jwt_algorithm == "RS256" and (
+                not self.jwt_private_key or not self.jwt_public_key
+            ):
+                raise ValueError(
+                    "RS256 mode in production requires JWT_PRIVATE_KEY and JWT_PUBLIC_KEY."
+                )
         return self
 
     # ------------------------------------------------------------------ #
@@ -198,6 +211,5 @@ def get_settings() -> Settings:
     """Return cached settings singleton. Use as a FastAPI dependency."""
     return Settings()
 
+
 settings: Settings = get_settings()
-
-
